@@ -1,22 +1,19 @@
-﻿using DeezerLib;
+using DeezerLib;
 using DeezerLib.Data;
 using Meridian.Model.Discovery;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using VkLib;
 
 namespace Meridian.Services.Discovery
 {
     public class DiscoveryService
     {
-        private Vk _vk;
         private Deezer _deezer;
 
-        public DiscoveryService(Vk vk, Deezer deezer)
+        public DiscoveryService(Deezer deezer)
         {
-            _vk = vk;
             _deezer = deezer;
         }
 

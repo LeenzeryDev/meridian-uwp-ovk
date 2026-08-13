@@ -1,12 +1,12 @@
-﻿using System;
+using System;
 using Meridian.Interfaces;
-using VkLib.Core.Audio;
+using OpenVkNetApi.Models.Audio;
 using Jupiter.Mvvm;
 
 namespace Meridian.Model
 {
     /// <summary>
-    /// Vk audio
+    /// OpenVK audio track model
     /// </summary>
     public class AudioVk : BindableBase, IAudio
     {
@@ -22,14 +22,8 @@ namespace Meridian.Model
 
         public string Artist
         {
-            get
-            {
-                return _artist;
-            }
-            set
-            {
-                Set(ref _artist, value);
-            }
+            get { return _artist; }
+            set { Set(ref _artist, value); }
         }
 
         public TimeSpan Duration { get; set; }
@@ -39,10 +33,7 @@ namespace Meridian.Model
         public string Title
         {
             get { return _title; }
-            set
-            {
-                Set(ref _title, value);
-            }
+            set { Set(ref _title, value); }
         }
 
         public long PlaylistId { get; set; }
@@ -52,10 +43,7 @@ namespace Meridian.Model
         public bool IsAddedByCurrentUser
         {
             get { return _isAddedByCurrentUser; }
-            set
-            {
-                Set(ref _isAddedByCurrentUser, value);
-            }
+            set { Set(ref _isAddedByCurrentUser, value); }
         }
 
         public bool HasLyrics
@@ -70,19 +58,56 @@ namespace Meridian.Model
 
         }
 
-        public AudioVk(VkAudio audio)
+        public AudioVk(Audio audio)
         {
-            Id = audio.Id.ToString();
+            if (audio == null) return;
+
+            Id = (audio.Id ?? audio.AudioId ?? 0).ToString();
             OwnerId = audio.OwnerId.ToString();
             Title = audio.Title;
             Artist = audio.Artist;
-            Duration = audio.Duration;
-            PlaylistId = audio.AlbumId;
-            LyricsId = audio.LyricsId;
-            if (!string.IsNullOrEmpty(audio.Url))
-                Source = new Uri(audio.Url);
-            if (audio.Album != null && audio.Album.Thumb != null && !string.IsNullOrWhiteSpace(audio.Album.Thumb.Photo300))
-                AlbumCover = new Uri(audio.Album.Thumb.Photo300);
+            Duration = TimeSpan.FromSeconds(audio.Duration ?? 0);
+            if (long.TryParse(audio.AlbumId, out var pid))
+                PlaylistId = pid;
+            else if (audio.Album != null)
+                PlaylistId = audio.Album.Id;
+
+            LyricsId = audio.LyricsId ?? 0;
+            IsAddedByCurrentUser = audio.Added;
+
+            if (!string.IsNullOrWhiteSpace(audio.Url))
+            {
+                if (Uri.TryCreate(audio.Url, UriKind.Absolute, out var sourceUri))
+                {
+                    Source = sourceUri;
+                }
+                else if (audio.Url.StartsWith("/"))
+                {
+                    var baseUri = AppState.InstanceUrl ?? "https://openvk.org";
+                    if (Uri.TryCreate(new Uri(baseUri), audio.Url, out var fullUri))
+                        Source = fullUri;
+                }
+            }
+
+            var coverUrl = audio.Album?.Thumb?.Photo300 ?? audio.Album?.CoverUrl;
+            if (!string.IsNullOrWhiteSpace(coverUrl))
+            {
+                if (Uri.TryCreate(coverUrl, UriKind.Absolute, out var coverUri))
+                {
+                    AlbumCover = coverUri;
+                }
+                else if (coverUrl.StartsWith("/"))
+                {
+                    var baseUri = AppState.InstanceUrl ?? "https://openvk.org";
+                    if (Uri.TryCreate(new Uri(baseUri), coverUrl, out var fullCoverUri))
+                        AlbumCover = fullCoverUri;
+                }
+            }
+
+            if (AlbumCover == null)
+            {
+                AlbumCover = new Uri("ms-appx:///Resources/Images/Player/DefaultCover-Light.png");
+            }
         }
     }
 }

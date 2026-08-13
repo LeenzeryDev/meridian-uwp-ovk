@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="Meridian.View.LoginView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -503,7 +503,7 @@
                     <!-- User pic -->
                     <Border x:Name="UserPhoto" Width="110" Height="110" CornerRadius="55">
                         <Border.Background>
-                            <ImageBrush ImageSource="{Binding User.PhotoMedium}" Stretch="UniformToFill" ImageOpened="ImageBrush_ImageOpened"/>
+                            <ImageBrush ImageSource="{Binding User.Photo100}" Stretch="UniformToFill" ImageOpened="ImageBrush_ImageOpened"/>
                         </Border.Background>
                     </Border>
                 </Grid>
@@ -516,6 +516,14 @@
                                                  HorizontalContentAlignment="Stretch" Width="220">
                     <StackPanel>
                         <StackPanel x:Name="LoginForm" Margin="0,40,0,0">
+                            <!-- Instance URL selection -->
+                            <ComboBox ItemsSource="{Binding DefaultInstances}" SelectedItem="{Binding InstanceUrl, Mode=TwoWay}"
+                                      HorizontalAlignment="Stretch" Margin="0,0,0,7" IsEnabled="{Binding IsLoginFormInputEnabled}"/>
+                            <TextBox x:Name="InstanceBox" Text="{Binding InstanceUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource LoginTextBoxStyle}"
+                                     PlaceholderText="https://openvk.org" Margin="0,0,0,7"
+                                     IsEnabled="{Binding IsLoginFormInputEnabled}"
+                                     IsSpellCheckEnabled="False"/>
+
                             <!-- Login textbox -->
                             <TextBox x:Name="LoginBox" Text="{Binding Login, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource LoginTextBoxStyle}"
                                      PlaceholderText="{Binding [Login_LoginPlaceholder], Source={StaticResource Resources}}" InputScope="EmailSmtpAddress"
@@ -560,6 +568,6 @@
             </StackPanel>
         </Grid>
 
-        <TextBlock Text="© Artem Shuba 2011 ― 2020" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,15" FontSize="12" Opacity="0.6" CharacterSpacing="20"/>
+        <TextBlock Text="© Artem Shuba, LeenzeryDev 2011 ― 2026" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,15" FontSize="12" Opacity="0.6" CharacterSpacing="20"/>
     </Grid>
 </Page>

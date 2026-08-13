@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="Meridian.View.Common.ExploreView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -277,7 +277,7 @@
                                               ItemClickCommand="{Binding DataContext.GoToProfileCommand, ElementName=rootElement}">
                     <appControls:PaginationListView.ItemTemplate>
                         <DataTemplate>
-                            <Grid Width="80" ToolTipService.ToolTip="{Binding Name}">
+                            <Grid Width="80" ToolTipService.ToolTip="{Binding FirstName}">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="42"/>
@@ -286,11 +286,11 @@
                                     <TextBlock Text="" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="36" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                     <Border CornerRadius="80" Width="80" Height="80">
                                         <Border.Background>
-                                            <ImageBrush ImageSource="{Binding PhotoMedium}" Stretch="UniformToFill"/>
+                                            <ImageBrush ImageSource="{Binding Photo100}" Stretch="UniformToFill"/>
                                         </Border.Background>
                                     </Border>
                                 </Grid>
-                                <TextBlock Grid.Row="1" MaxLines="2" TextWrapping="WrapWholeWords" Text="{Binding Name}" TextAlignment="Center" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                                <TextBlock Grid.Row="1" MaxLines="2" TextWrapping="WrapWholeWords" Text="{Binding FirstName}" TextAlignment="Center" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
                                            FontSize="14"/>
                             </Grid>
                         </DataTemplate>

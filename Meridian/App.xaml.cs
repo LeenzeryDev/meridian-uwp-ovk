@@ -1,10 +1,10 @@
-﻿using Windows.ApplicationModel.Activation;
+using Windows.ApplicationModel.Activation;
 using Windows.UI.Xaml;
 using Jupiter.Application;
 using Jupiter.Services.Navigation;
 using Meridian.View;
 using GalaSoft.MvvmLight.Ioc;
-using VkLib;
+using OpenVkNetApi;
 using Meridian.Services;
 using GalaSoft.MvvmLight.Threading;
 using Windows.ApplicationModel.Core;
@@ -15,6 +15,7 @@ using GalaSoft.MvvmLight.Messaging;
 using Meridian.Utils.Messaging;
 using Windows.ApplicationModel;
 using System;
+using System.Reflection;
 using Meridian.View.Common;
 using Meridian.Enum;
 using System.Globalization;
@@ -56,26 +57,28 @@ namespace Meridian
             if (ApiInformation.IsTypePresent("Windows.UI.ViewManagement.ApplicationView"))
             {
                 var appView = ApplicationView.GetForCurrentView();
+                appView.Title = "Meridian for OpenVK";
                 appView.TitleBar.ButtonBackgroundColor = Colors.Transparent;
                 appView.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
             }
 
             await AudioService.Instance.LoadState();
 
-            var vk = SimpleIoc.Default.GetInstance<Vk>();
-            vk.Language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            var openVk = SimpleIoc.Default.GetInstance<OpenVkApi>();
 
             var lastFm = Ioc.Resolve<LastFm>();
             lastFm.SessionKey = AppState.LastFmSession?.Key;
 
-            if (AppState.VkToken == null || AppState.VkToken.HasExpired)
+            if (string.IsNullOrEmpty(AppState.Token))
             {
                 NavigationService.Navigate(typeof(LoginView));
             }
             else
             {
+                var cleanUrl = AppState.InstanceUrl ?? "https://openvk.org";
+                openVk.SetBaseUrl(cleanUrl);
+                openVk.SetAccessToken(AppState.Token);
 
-                vk.AccessToken = AppState.VkToken;
                 Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = true });
 
                 if (AppState.StartPage == StartPage.Mymusic)

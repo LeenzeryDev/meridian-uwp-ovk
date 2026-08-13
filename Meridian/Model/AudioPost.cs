@@ -1,10 +1,16 @@
-﻿using Meridian.Interfaces;
+using Meridian.Interfaces;
 using System;
 using System.Collections.Generic;
-using VkLib.Core.Users;
 
 namespace Meridian.Model
 {
+    public class PostAuthor
+    {
+        public long Id { get; set; }
+        public string Name { get; set; }
+        public string PhotoMedium { get; set; }
+    }
+
     /// <summary>
     /// Post with attached tracks
     /// </summary>
@@ -28,7 +34,7 @@ namespace Meridian.Model
         /// <summary>
         /// Author
         /// </summary>
-        public VkProfileBase Author { get; set; }
+        public PostAuthor Author { get; set; }
 
         /// <summary>
         /// Image uri
@@ -49,6 +55,5 @@ namespace Meridian.Model
         /// Link to author
         /// </summary>
         public Uri AuthorUri { get; set; }
-
     }
 }

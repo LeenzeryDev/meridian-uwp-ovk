@@ -1,8 +1,6 @@
-﻿using Jupiter.Mvvm;
-using Jupiter.Utils.Extensions;
+using Jupiter.Mvvm;
 using Meridian.Interfaces;
-using System.Linq;
-using VkLib.Core.Audio;
+using OpenVkNetApi.Models.Audio;
 
 namespace Meridian.Model
 {
@@ -17,10 +15,7 @@ namespace Meridian.Model
         public string Title
         {
             get { return _title; }
-            set
-            {
-                Set(ref _title, value);
-            }
+            set { Set(ref _title, value); }
         }
 
         public string Artist { get; set; }
@@ -42,33 +37,19 @@ namespace Meridian.Model
 
         }
 
-        public PlaylistVk(VkAudioAlbum album)
+        public PlaylistVk(Album album)
         {
+            if (album == null) return;
+
             Id = album.Id.ToString();
             OwnerId = album.OwnerId.ToString();
             Title = album.Title;
-        }
-
-        public PlaylistVk(VkPlaylist playlist)
-        {
-            Id = playlist.Id.ToString();
-            OwnerId = playlist.OwnerId.ToString();
-            Title = playlist.Title;
-            TracksCount = playlist.Count;
-            IsEditable = playlist.Original == null && IsAddedByCurrentUser;
-            AccessKey = playlist.AccessKey;
-            Description = playlist.Description;
-
-            if (playlist.Photo != null)
-                Image = playlist.Photo?.Photo135;
-            else if (playlist.Thumbs?.Count > 0)
-            {
-                var thumb = playlist.Thumbs.FirstOrDefault();
-                Image = thumb.Photo135;
-            }
-
-            if (!playlist.Artists.IsNullOrEmpty())
-                Artist = playlist.Artists.First().Name;
+            Description = album.Description;
+            TracksCount = album.Size;
+            IsEditable = album.Editable;
+            Image = album.Thumb?.Photo300 ?? album.Thumb?.Photo135 ?? album.CoverUrl;
+            if (string.IsNullOrWhiteSpace(Image))
+                Image = "ms-appx:///Resources/Images/Player/DefaultCover-Light.png";
         }
     }
 }

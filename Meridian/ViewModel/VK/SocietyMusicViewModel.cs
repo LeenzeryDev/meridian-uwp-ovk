@@ -1,4 +1,4 @@
-﻿using Jupiter.Collections;
+using Jupiter.Collections;
 using Jupiter.Mvvm;
 using Jupiter.Utils.Extensions;
 using Meridian.Enum;
@@ -7,23 +7,20 @@ using Meridian.Model;
 using Meridian.Services;
 using Meridian.Utils.Helpers;
 using Meridian.View.Compact.Vk;
+using OpenVkNetApi.Models.Groups;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using VkLib.Core.Groups;
-using VkLib.Core.Users;
-using VkLib.Error;
 using Windows.UI.Xaml.Navigation;
-
 
 namespace Meridian.ViewModel.VK
 {
     public class SocietyMusicViewModel : TracksViewModelBase
     {
-        private VkGroup _society;
+        private Group _society;
 
         private int _tabIndex;
 
@@ -50,7 +47,7 @@ namespace Meridian.ViewModel.VK
         /// <summary>
         /// Society
         /// </summary>
-        public VkGroup Society
+        public Group Society
         {
             get { return _society; }
             private set
@@ -149,7 +146,7 @@ namespace Meridian.ViewModel.VK
 
         public override void OnNavigatedTo(Dictionary<string, object> parameters, NavigationMode mode)
         {
-            Society = (VkGroup)parameters["society"];
+            Society = (Group)parameters["society"];
 
             base.OnNavigatedTo(parameters, mode);
         }
@@ -265,13 +262,10 @@ namespace Meridian.ViewModel.VK
 
                 Tracks = new ObservableCollection<IAudio>(tracks);
             }
-            catch (VkAccessDeniedException)
-            {
-                TaskError("tracks", Resources.GetStringByKey("Society_TracksDisabled"));
-            }
             catch (Exception ex)
             {
                 Logger.Error(ex, "Unable to load society tracks");
+                TaskError("tracks", Resources.GetStringByKey("Society_TracksDisabled"));
             }
             finally
             {

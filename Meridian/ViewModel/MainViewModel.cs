@@ -1,4 +1,4 @@
-﻿using GalaSoft.MvvmLight.Messaging;
+using GalaSoft.MvvmLight.Messaging;
 using Jupiter.Mvvm;
 using Meridian.Controls;
 using Meridian.Interfaces;
@@ -11,7 +11,8 @@ using Meridian.View.VK;
 using Meridian.View.Settings;
 using System;
 using System.Collections.Generic;
-using VkLib.Core.Users;
+using OpenVkNetApi.Models.Users;
+using User = OpenVkNetApi.Models.Users.User;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 using System.Linq;
@@ -21,7 +22,7 @@ namespace Meridian.ViewModel
     public class MainViewModel : ViewModelBase
     {
         private VkTracksService _tracksService;
-        private VkProfile _currentUser;
+        private User _currentUser;
 
         #region Commands
 
@@ -127,11 +128,17 @@ namespace Meridian.ViewModel
         /// <summary>
         /// Current user
         /// </summary>
-        public VkProfile CurrentUser
+        public User CurrentUser
         {
             get { return _currentUser; }
-            set { Set(ref _currentUser, value); }
+            set 
+            { 
+                if (Set(ref _currentUser, value))
+                    RaisePropertyChanged(nameof(CurrentUserName));
+            }
         }
+
+        public string CurrentUserName => CurrentUser != null ? $"{CurrentUser.FirstName} {CurrentUser.LastName}".Trim() : null;
 
         public MainViewModel()
         {
@@ -355,7 +362,7 @@ namespace Meridian.ViewModel
                 LoadCurrentUser();
             else
             {
-                if (AppState.VkToken == null) //if we already logged out, do nothing
+                if (AppState.Token == null) //if we already logged out, do nothing
                     return;
 
                 CurrentUser = null;

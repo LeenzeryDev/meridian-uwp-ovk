@@ -1,4 +1,4 @@
-﻿using Jupiter.Mvvm;
+using Jupiter.Mvvm;
 using Jupiter.Utils.Extensions;
 using Meridian.Controls;
 using Meridian.Enum;
@@ -6,14 +6,14 @@ using Meridian.Services;
 using Meridian.Services.VK;
 using Meridian.Utils.Helpers;
 using Meridian.View.VK;
+using OpenVkNetApi.Models.Users;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
-using VkLib.Core.Users;
+using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Data;
-using Windows.UI.Xaml;
 
 namespace Meridian.ViewModel.VK
 {
@@ -21,8 +21,8 @@ namespace Meridian.ViewModel.VK
     {
         private readonly VkUserService _userService;
 
-        private List<VkProfile> _friends;
-        private CollectionViewSource _friendsCollection; //used for grouping
+        private List<User> _friends;
+        private CollectionViewSource _friendsCollection;
 
         protected ObservableCollection<ToolbarItem> _toolbarItems = new ObservableCollection<ToolbarItem>();
 
@@ -34,14 +34,14 @@ namespace Meridian.ViewModel.VK
 
         public DelegateCommand RefreshCommand { get; private set; }
 
-        public DelegateCommand<VkProfile> GoToFriendCommand { get; private set; }
+        public DelegateCommand<User> GoToFriendCommand { get; private set; }
 
         #endregion
 
         /// <summary>
         /// Friends
         /// </summary>
-        public List<VkProfile> Friends
+        public List<User> Friends
         {
             get { return _friends; }
             private set
@@ -62,7 +62,6 @@ namespace Meridian.ViewModel.VK
                     RaisePropertyChanged(nameof(Friends));
             }
         }
-
 
         /// <summary>
         /// Friends sort types
@@ -117,7 +116,7 @@ namespace Meridian.ViewModel.VK
 
         protected override void InitializeCommands()
         {
-            GoToFriendCommand = new DelegateCommand<VkProfile>(friend =>
+            GoToFriendCommand = new DelegateCommand<User>(friend =>
             {
                 NavigationService.Navigate(typeof(FriendMusicView), new Dictionary<string, object>
                 {
@@ -185,16 +184,14 @@ namespace Meridian.ViewModel.VK
 
             switch (_selectedSortType)
             {
-                //by rating
                 case PeopleSortType.Rating:
                     FriendsCollection = new CollectionViewSource() { Source = _friends };
                     break;
 
-                //by name
                 case PeopleSortType.Name:
                     FriendsCollection = new CollectionViewSource()
                     {
-                        Source = _friends.ToAlphaGroups(t => t.Name),
+                        Source = _friends.ToAlphaGroups(t => $"{t.FirstName} {t.LastName}".Trim()),
                         ItemsPath = new PropertyPath("Value"),
                         IsSourceGrouped = true
                     };

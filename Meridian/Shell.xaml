@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="Meridian.Shell"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -133,13 +133,13 @@
                                       RelativePanel.AlignLeftWithPanel="True">
                                     <Border CornerRadius="10">
                                         <Border.Background>
-                                            <ImageBrush ImageSource="{Binding Main.CurrentUser.Photo, Source={StaticResource Locator}}"/>
+                                            <ImageBrush ImageSource="{Binding Main.CurrentUser.Photo100, Source={StaticResource Locator}}"/>
                                         </Border.Background>
                                     </Border>
                                 </Grid>
 
                                 <!-- User name -->
-                                <TextBlock Text="{Binding Main.CurrentUser.Name, Source={StaticResource Locator}}" FontSize="12"
+                                <TextBlock Text="{Binding Main.CurrentUserName, Source={StaticResource Locator}}" FontSize="12"
                                            TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
                                            RelativePanel.RightOf="UserPhotoGrid" RelativePanel.AlignRightWith="SettingsIcon" RelativePanel.AlignVerticalCenterWithPanel="True"/>
 

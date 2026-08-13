@@ -1,29 +1,30 @@
-﻿using Jupiter.Utils.Extensions;
+using GalaSoft.MvvmLight.Ioc;
+using GalaSoft.MvvmLight.Messaging;
+using Jupiter.Utils.Extensions;
 using Meridian.Interfaces;
 using Meridian.Model;
+using Meridian.Utils.Extensions;
+using Meridian.Utils.Helpers;
+using Meridian.Utils.Messaging;
+using OpenVkNetApi;
+using OpenVkNetApi.Utils;
+using OpenVkNetApi.Models.Attachments;
+using OpenVkNetApi.Models.RequestParameters.Audio;
+using OpenVkNetApi.Models.RequestParameters.Newsfeed;
+using OpenVkNetApi.Models.RequestParameters.Wall;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using VkLib.Core.Attachments;
-using VkLib.Core.Audio;
-using Meridian.Utils.Extensions;
-using VkLib.Core.Groups;
-using VkLib.Error;
-using GalaSoft.MvvmLight.Messaging;
-using Meridian.Utils.Messaging;
 
 namespace Meridian.Services.VK
 {
     public class VkTracksService
     {
-        private readonly VkLib.Vk _vk;
-        //private readonly SQLiteAsyncConnection _db;
+        private OpenVkApi _openVkApi => SimpleIoc.Default.GetInstance<OpenVkApi>();
 
-        public VkTracksService(VkLib.Vk vk/*, SQLiteAsyncConnection db*/)
+        public VkTracksService()
         {
-            _vk = vk;
-            //_db = db;
         }
 
         public async Task<List<IAudio>> GetTracks(long userId = 0, long albumId = 0, int count = 0, string accessKey = null)
@@ -32,56 +33,58 @@ namespace Meridian.Services.VK
 
             try
             {
-                var response = await _vk.Audio.Get(ownerId: userId, albumId: albumId, count: count, accessKey: accessKey);
+                var targetUserId = userId != 0 ? userId : AppState.UserId;
+                var response = await _openVkApi.Audio.GetAsync(new AudioGetParams
+                {
+                    OwnerId = (int)targetUserId,
+                    AlbumId = (int)albumId,
+                    Count = count > 0 ? count : 100
+                });
 
                 if (response?.Items.IsNullOrEmpty() == false)
                 {
-                    var tracks = ProcessTracks(response.Items);
-
-                    //update db
-                    //await _db.InsertAllAsync(tracks);
-
-                    result = tracks;
+                    result = ProcessTracks(response.Items);
                 }
             }
-            catch (VkInvalidTokenException)
+            catch (OvkApiException ex) when (ex.ErrorCode == 5)
             {
                 Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
             }
-            catch (VkFloodControlException)
+            catch (Exception ex)
             {
-                Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
+                Logger.Error(ex, "VkTracksService.GetTracks failed");
             }
-
-            //if (result == null)
-            //    result = (await _db.Table<AudioVk>().ToListAsync()).OfType<IAudio>().ToList();
 
             return result;
         }
 
-        /// <summary>
-        /// Return playlists of specified user
-        /// </summary>
-        /// <param name="userId">User id</param>
-        /// <param name="tracks">List of tracks to calculate number of tracks in each playlist</param>
         public async Task<(List<IPlaylist> Playlists, int TotalCount)> GetPlaylists(long userId = 0, int count = 0, int offset = 0, IList<IAudio> tracks = null)
         {
-            (List<IPlaylist> playlists, int totalCount) result = (null, 0);
+            (List<IPlaylist> Playlists, int TotalCount) result = (null, 0);
 
             try
             {
-                var response = await _vk.Audio.GetPlaylists(ownerId: userId != 0 ? userId : _vk.AccessToken.UserId, count: count, offset: offset);
+                var targetUserId = userId != 0 ? userId : AppState.UserId;
+                var response = await _openVkApi.Audio.GetAlbumsAsync(new AudioGetAlbumsParams
+                {
+                    OwnerId = (int)targetUserId,
+                    Count = count > 0 ? count : 50,
+                    Offset = offset
+                });
 
                 if (response?.Items.IsNullOrEmpty() == false)
                 {
                     var playlists = ProcessPlaylists(response.Items);
-
-                    result = (playlists, response.TotalCount);
+                    result = (playlists, response.Count);
                 }
             }
-            catch (VkInvalidTokenException)
+            catch (OvkApiException ex) when (ex.ErrorCode == 5)
             {
                 Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.GetPlaylists failed");
             }
 
             return result;
@@ -91,12 +94,19 @@ namespace Meridian.Services.VK
         {
             try
             {
-                var response = await _vk.Audio.FollowPlaylist(ownerId: long.Parse(playlist.OwnerId), playlistId: long.Parse(playlist.Id), accessKey: playlist.AccessKey);
-                return response != 0;
+                if (int.TryParse(playlist.Id, out var id))
+                {
+                    var response = await _openVkApi.Audio.BookmarkAlbumAsync(id);
+                    return response != 0;
+                }
             }
-            catch (VkInvalidTokenException)
+            catch (OvkApiException ex) when (ex.ErrorCode == 5)
             {
                 Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.FollowPlaylist failed");
             }
 
             return false;
@@ -106,11 +116,19 @@ namespace Meridian.Services.VK
         {
             try
             {
-                return await _vk.Audio.DeletePlaylist(ownerId: long.Parse(playlist.OwnerId), playlistId: long.Parse(playlist.Id));
+                if (int.TryParse(playlist.Id, out var id))
+                {
+                    var response = await _openVkApi.Audio.DeleteAlbumAsync(id);
+                    return response != 0;
+                }
             }
-            catch (VkInvalidTokenException)
+            catch (OvkApiException ex) when (ex.ErrorCode == 5)
             {
                 Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.DeletePlaylist failed");
             }
 
             return false;
@@ -122,70 +140,60 @@ namespace Meridian.Services.VK
 
             try
             {
-                var response = await _vk.News.Get(filters: "post", count: count, startFrom: nextFrom);
+                var response = await _openVkApi.Newsfeed.GetAsync(new NewsfeedGetParams
+                {
+                    Count = count,
+                    StartFrom = nextFrom
+                });
 
                 if (response?.Items.IsNullOrEmpty() == false)
                 {
-                    var audioIds = new List<string>();
                     var posts = new List<AudioPost>();
-                    var postAudioMatches = new Dictionary<string, IList<string>>();
 
                     foreach (var newsEntry in response.Items)
                     {
                         var attachments = newsEntry.Attachments;
 
-                        //if there are no attachments of this post, but there is repost history, take attachments from last repost
                         if (attachments.IsNullOrEmpty() && !newsEntry.CopyHistory.IsNullOrEmpty())
                             attachments = newsEntry.CopyHistory.Last().Attachments;
 
                         if (attachments.IsNullOrEmpty())
                             continue;
 
-                        var ids = attachments.Where(a => a is VkAudioAttachment).Select(a => $"{a.OwnerId}_{a.Id}").ToList();
-                        audioIds.AddRange(ids);
+                        var audioAttachments = attachments.OfType<AudioAttachment>().Select(a => a.Audio).Where(a => a != null).ToList();
+                        if (audioAttachments.Count == 0)
+                            continue;
 
-                        var post = new AudioPost();
-                        post.Id = newsEntry.Id.ToString();
-                        post.Text = newsEntry.Text;
-                        post.PostUri = new Uri($"http://vk.com/wall{newsEntry.SourceId}_{post.Id}");
-                        post.AuthorUri = new Uri(string.Format("https://vk.com/{0}{1}", newsEntry.Author is VkGroup ? "club" : "id", newsEntry.Author.Id));
+                        var post = new AudioPost
+                        {
+                            Id = newsEntry.Id.ToString(),
+                            Text = newsEntry.Text,
+                            PostUri = new Uri($"{AppState.InstanceUrl ?? "https://openvk.org"}/wall{newsEntry.SourceId ?? newsEntry.OwnerId}_{newsEntry.Id}"),
+                            AuthorUri = new Uri($"{AppState.InstanceUrl ?? "https://openvk.org"}/id{newsEntry.FromId}"),
+                            Date = DateTimeOffset.FromUnixTimeSeconds(newsEntry.Date).LocalDateTime,
+                            Tracks = ProcessTracks(audioAttachments),
+                            Author = new PostAuthor
+                            {
+                                Id = newsEntry.FromId,
+                                Name = $"User {newsEntry.FromId}",
+                                PhotoMedium = null
+                            }
+                        };
 
-                        var imageUrl = newsEntry.Attachments?.OfType<VkPhotoAttachment>().FirstOrDefault()?.SourceMax;
-                        if (!string.IsNullOrEmpty(imageUrl))
-                            post.ImageUri = new Uri(imageUrl);
-
-                        post.Author = newsEntry.Author;
-                        post.Date = newsEntry.Date;
                         posts.Add(post);
-
-                        postAudioMatches.Add(post.Id, ids);
                     }
 
-                    if (audioIds.Count == 0)
-                        return result;
-
-                    var tracks = new List<IAudio>();
-
-                    var audioIdsChunks = audioIds.Split(100); //split ids by chunks of 100 ids (api restriction)
-                    foreach (var audioIdsChunk in audioIdsChunks)
-                    {
-                        var resultAudios = await _vk.Audio.GetById(audioIdsChunk.ToList());
-                        if (!resultAudios.IsNullOrEmpty())
-                            tracks.AddRange(ProcessTracks(resultAudios));
-                    }
-
-                    foreach (var post in posts)
-                    {
-                        post.Tracks = tracks.Where(t => postAudioMatches[post.Id].Contains($"{t.OwnerId}_{t.Id}")).ToList();
-                    }
-
-                    result.Posts = posts.Where(p => p.Tracks.Count > 0).ToList();
+                    result.Posts = posts;
                     result.NextFrom = response.NextFrom;
                 }
             }
-            catch (VkInvalidTokenException)
+            catch (OvkApiException ex) when (ex.ErrorCode == 5)
             {
                 Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.GetNews failed");
             }
 
             return result;
@@ -197,260 +205,329 @@ namespace Meridian.Services.VK
 
             try
             {
-                var response = await _vk.Wall.Get(ownerId: ownerId, filter: "all", count: count, offset: offset);
+                var targetOwnerId = ownerId != 0 ? ownerId : AppState.UserId;
+                var response = await _openVkApi.Wall.GetAsync(new WallGetParams
+                {
+                    OwnerId = (int)targetOwnerId,
+                    Filter = "all",
+                    Count = count,
+                    Offset = offset,
+                    Extended = true
+                });
 
                 if (response?.Items.IsNullOrEmpty() == false)
                 {
-                    var audioIds = new List<string>();
                     var posts = new List<AudioPost>();
-                    var postAudioMatches = new Dictionary<string, IList<string>>();
 
                     foreach (var newsEntry in response.Items)
                     {
                         var attachments = newsEntry.Attachments;
 
-                        //if there are no attachments of this post, but there is repost history, take attachments from last repost
                         if (attachments.IsNullOrEmpty() && !newsEntry.CopyHistory.IsNullOrEmpty())
                             attachments = newsEntry.CopyHistory.Last().Attachments;
 
                         if (attachments.IsNullOrEmpty())
                             continue;
 
-                        var ids = attachments.Where(a => a is VkAudioAttachment).Select(a => $"{a.OwnerId}_{a.Id}").ToList();
-                        audioIds.AddRange(ids);
+                        var audioAttachments = attachments.OfType<AudioAttachment>().Select(a => a.Audio).Where(a => a != null).ToList();
+                        if (audioAttachments.Count == 0)
+                            continue;
 
-                        var post = new AudioPost();
-                        post.Id = newsEntry.Id.ToString();
-                        post.Text = newsEntry.Text;
-                        post.PostUri = new Uri($"http://vk.com/wall{newsEntry.SourceId}_{post.Id}");
-                        post.AuthorUri = new Uri(string.Format("https://vk.com/{0}{1}", newsEntry.Author is VkGroup ? "club" : "id", newsEntry.Author.Id));
+                        var authorName = $"User {newsEntry.FromId}";
+                        string authorPhoto = null;
 
-                        var imageUrl = newsEntry.Attachments?.OfType<VkPhotoAttachment>().FirstOrDefault()?.SourceMax;
-                        if (!string.IsNullOrEmpty(imageUrl))
-                            post.ImageUri = new Uri(imageUrl);
+                        if (newsEntry.FromId > 0 && response.Profiles != null)
+                        {
+                            var profile = response.Profiles.FirstOrDefault(p => p.Id == newsEntry.FromId);
+                            if (profile != null)
+                            {
+                                authorName = $"{profile.FirstName} {profile.LastName}".Trim();
+                                authorPhoto = profile.Photo100 ?? profile.Photo50;
+                            }
+                        }
+                        else if (newsEntry.FromId < 0 && response.Groups != null)
+                        {
+                            var group = response.Groups.FirstOrDefault(g => g.Id == -newsEntry.FromId);
+                            if (group != null)
+                            {
+                                authorName = group.Name;
+                                authorPhoto = group.Photo100 ?? group.Photo50;
+                            }
+                        }
 
-                        post.Author = newsEntry.Author;
-                        post.Date = newsEntry.Date;
+                        var post = new AudioPost
+                        {
+                            Id = newsEntry.Id.ToString(),
+                            Text = newsEntry.Text,
+                            PostUri = new Uri($"{AppState.InstanceUrl ?? "https://openvk.org"}/wall{newsEntry.OwnerId}_{newsEntry.Id}"),
+                            AuthorUri = new Uri($"{AppState.InstanceUrl ?? "https://openvk.org"}/id{newsEntry.FromId}"),
+                            Date = DateTimeOffset.FromUnixTimeSeconds(newsEntry.Date).LocalDateTime,
+                            Tracks = ProcessTracks(audioAttachments),
+                            Author = new PostAuthor
+                            {
+                                Id = newsEntry.FromId,
+                                Name = authorName,
+                                PhotoMedium = authorPhoto
+                            }
+                        };
+
                         posts.Add(post);
-
-                        postAudioMatches.Add(post.Id, ids);
                     }
 
-                    if (audioIds.Count == 0)
-                        return result;
-
-                    var tracks = new List<IAudio>();
-
-                    var audioIdsChunks = audioIds.Split(100); //split ids by chunks of 100 ids (api restriction)
-                    foreach (var audioIdsChunk in audioIdsChunks)
-                    {
-                        var resultAudios = await _vk.Audio.GetById(audioIdsChunk.ToList());
-                        if (!resultAudios.IsNullOrEmpty())
-                            tracks.AddRange(ProcessTracks(resultAudios));
-                    }
-
-                    foreach (var post in posts)
-                    {
-                        post.Tracks = tracks.Where(t => postAudioMatches[post.Id].Contains($"{t.OwnerId}_{t.Id}")).ToList();
-                    }
-
-                    result.Posts = posts.Where(p => p.Tracks.Count > 0).ToList();
-                    response.TotalCount = response.TotalCount;
+                    result.Posts = posts;
+                    result.TotalCount = response.Count;
                 }
             }
-            catch (VkInvalidTokenException)
+            catch (OvkApiException ex) when (ex.ErrorCode == 5)
             {
                 Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.GetWallPosts failed");
             }
 
             return result;
         }
 
-        /// <summary>
-        /// Reorder tracks
-        /// </summary>
-        /// <param name="trackId">Track id</param>
-        /// <param name="beforeTrackId">Next track id</param>
-        /// <param name="afterTrackId">Previous track id</param>
         public async Task<bool> ReorderTracks(IAudio track, string beforeTrackId, string afterTrackId)
         {
-            return await _vk.Audio.Reorder(long.Parse(track.Id), long.Parse(afterTrackId), long.Parse(beforeTrackId));
+            await Task.CompletedTask;
+            return false;
         }
 
-        /// <summary>
-        /// Get popular tracks
-        /// </summary>
         public async Task<List<IAudio>> GetPopularTracks(bool foreignOnly = false, int count = 0, int offset = 0, int genreId = 0)
         {
             List<IAudio> result = null;
 
             try
             {
-                var response = await _vk.Audio.GetPopular(onlyEng: foreignOnly, count: count, offset: offset, genreId: genreId);
+                var response = await _openVkApi.Audio.GetPopularAsync(new AudioListRequestParams
+                {
+                    Count = count > 0 ? count : 30,
+                    Offset = offset
+                });
 
                 if (response?.Items.IsNullOrEmpty() == false)
                 {
-                    var tracks = ProcessTracks(response.Items);
-
-                    result = tracks;
+                    result = ProcessTracks(response.Items);
                 }
             }
-            catch (VkInvalidTokenException)
+            catch (OvkApiException ex) when (ex.ErrorCode == 5)
             {
                 Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
             }
-
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.GetPopularTracks failed");
+            }
 
             return result;
         }
 
-        /// <summary>
-        /// Search tracks
-        /// </summary>
         public async Task<(List<IAudio> Tracks, int TotalCount)> SearchTracks(string query, int count = 0, int offset = 0)
         {
             (List<IAudio> Tracks, int TotalCount) result = (null, 0);
 
             try
             {
-                var response = await _vk.Audio.Search(query, count, offset);
+                var response = await _openVkApi.Audio.SearchAsync(new AudioSearchParams
+                {
+                    Query = query,
+                    Count = count > 0 ? count : 30,
+                    Offset = offset
+                });
 
                 if (response?.Items.IsNullOrEmpty() == false)
                 {
                     var tracks = ProcessTracks(response.Items);
-
-                    result = (tracks, response.TotalCount);
+                    result = (tracks, response.Count);
                 }
             }
-            catch (VkInvalidTokenException)
+            catch (OvkApiException ex) when (ex.ErrorCode == 5)
             {
                 Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.SearchTracks failed");
             }
 
             return result;
         }
 
-        /// <summary>
-        /// Get list of genres
-        /// </summary>
-        /// <returns></returns>
-        public List<VkGenre> GetGenres()
+        public List<object> GetGenres()
         {
-            return _vk.Audio.GetGenres();
+            return new List<object>();
         }
 
-        /// <summary>
-        /// Add track to my music
-        /// </summary>
         public async Task<bool> AddTrack(AudioVk track)
         {
-            var newId = await _vk.Audio.Add(long.Parse(track.Id), long.Parse(track.OwnerId));
-
-            if (newId > 0)
+            try
             {
-                track.Id = newId.ToString();
-                track.OwnerId = _vk.AccessToken?.UserId.ToString();
-                track.IsAddedByCurrentUser = true;
+                if (int.TryParse(track.Id, out var audioId) && int.TryParse(track.OwnerId, out var ownerId))
+                {
+                    var newId = await _openVkApi.Audio.AddAsync(new AudioAddParams
+                    {
+                        AudioId = audioId,
+                        OwnerId = ownerId
+                    });
 
-                return true;
+                    if (!string.IsNullOrEmpty(newId))
+                    {
+                        track.Id = newId;
+                        track.OwnerId = AppState.UserId.ToString();
+                        track.IsAddedByCurrentUser = true;
+                        return true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.AddTrack failed");
             }
 
             return false;
         }
 
-        /// <summary>
-        /// Remove track from my music
-        /// </summary>
-        /// <param name="audio"></param>
-        /// <returns></returns>
         public async Task<bool> RemoveTrack(AudioVk track)
         {
-            var result = await _vk.Audio.Delete(long.Parse(track.Id), long.Parse(track.OwnerId));
-            if (result)
+            try
             {
-                track.IsAddedByCurrentUser = false;
+                if (int.TryParse(track.Id, out var audioId) && int.TryParse(track.OwnerId, out var ownerId))
+                {
+                    var response = await _openVkApi.Audio.DeleteAsync(audioId, ownerId);
+                    if (response != 0)
+                    {
+                        track.IsAddedByCurrentUser = false;
+                        return true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.RemoveTrack failed");
             }
 
-            return result;
+            return false;
         }
 
-        /// <summary>
-        /// Get track lyrics
-        /// </summary>
         public async Task<string> GetTrackLyrics(long lyricsId)
         {
-            return await _vk.Audio.GetLyrics(lyricsId);
-        }
-
-        /// <summary>
-        /// Edit track info
-        /// </summary>
-        /// <returns>Returns lyrics id or 0</returns>
-        public async Task<long> EditTrack(AudioVk track, string title, string artist, string lyrics = null)
-        {
-            return await _vk.Audio.Edit(ownerId: long.Parse(track.OwnerId), audioId: long.Parse(track.Id), artist: artist, title: title, text: lyrics);
-        }
-
-        /// <summary>
-        /// Edit playlist
-        /// </summary>
-        /// <returns>True if success, otherwise false</returns>
-        public async Task<bool> EditPlaylist(PlaylistVk playlist, string title)
-        {
-            return await _vk.Audio.EditAlbum(playlist.Id, title);
-        }
-
-        /// <summary>
-        /// Add new playlist
-        /// </summary>
-        public async Task<long> AddPlaylist(string title)
-        {
-            return await _vk.Audio.AddAlbum(title);
-        }
-
-        /// <summary>
-        /// Add tracks to playlist
-        /// </summary>
-        public async Task<bool> AddTracksToPlaylist(List<AudioVk> tracks, string playlistId)
-        {
-            return await _vk.Audio.MoveToAlbum(long.Parse(playlistId), tracks.Select(t => long.Parse(t.Id)).ToList());
-        }
-
-        #region Recommendations
-
-        public async Task<List<CatalogBlock>> GetPersonalRecommendations()
-        {
-            var blocks = await _vk.Audio.GetCatalog();
-
-            if (blocks != null)
-                return blocks.Select(b => new CatalogBlock(b, tracks: b.Audios != null ? ProcessTracks(b.Audios) : null, 
-                                                              playlists: b.Playlists != null ? ProcessPlaylists(b.Playlists) : null,
-                                                              extendedPlaylists: b.ExtendedPlaylists != null ? 
-                                                                                 ProcessPlaylists(b.ExtendedPlaylists.Select(p => p.Playlist).ToList()) : null)).ToList();
+            try
+            {
+                var lyrics = await _openVkApi.Audio.GetLyricsAsync((int)lyricsId);
+                return lyrics?.Text;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.GetTrackLyrics failed");
+            }
 
             return null;
         }
 
-        #endregion
+        public async Task<long> EditTrack(AudioVk track, string title, string artist, string lyrics = null)
+        {
+            try
+            {
+                if (int.TryParse(track.Id, out var audioId) && int.TryParse(track.OwnerId, out var ownerId))
+                {
+                    var response = await _openVkApi.Audio.EditAsync(new AudioEditParams
+                    {
+                        AudioId = audioId,
+                        OwnerId = ownerId,
+                        Title = title,
+                        Artist = artist,
+                        Text = lyrics
+                    });
 
-        private List<IAudio> ProcessTracks(List<VkAudio> tracks)
+                    return response;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.EditTrack failed");
+            }
+
+            return 0;
+        }
+
+        public async Task<bool> EditPlaylist(PlaylistVk playlist, string title)
+        {
+            try
+            {
+                if (int.TryParse(playlist.Id, out var albumId))
+                {
+                    var response = await _openVkApi.Audio.EditAlbumAsync(albumId, title);
+                    return response != 0;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.EditPlaylist failed");
+            }
+
+            return false;
+        }
+
+        public async Task<long> AddPlaylist(string title)
+        {
+            try
+            {
+                return await _openVkApi.Audio.AddAlbumAsync(title);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.AddPlaylist failed");
+            }
+
+            return 0;
+        }
+
+        public async Task<bool> AddTracksToPlaylist(List<AudioVk> tracks, string playlistId)
+        {
+            try
+            {
+                if (int.TryParse(playlistId, out var albumId) && tracks != null && tracks.Count > 0)
+                {
+                    var ids = string.Join(",", tracks.Select(t => t.Id));
+                    var response = await _openVkApi.Audio.MoveToAlbumAsync(albumId, ids);
+                    return response != 0;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.AddTracksToPlaylist failed");
+            }
+
+            return false;
+        }
+
+        public async Task<List<CatalogBlock>> GetPersonalRecommendations()
+        {
+            await Task.CompletedTask;
+            return new List<CatalogBlock>();
+        }
+
+        private List<IAudio> ProcessTracks(List<OpenVkNetApi.Models.Audio.Audio> tracks)
         {
             var result = new List<IAudio>();
             foreach (var vkTrack in tracks)
             {
                 var track = new AudioVk(vkTrack);
-                track.IsAddedByCurrentUser = track.OwnerId == _vk.AccessToken?.UserId.ToString();
+                track.IsAddedByCurrentUser = track.OwnerId == AppState.UserId.ToString();
                 result.Add(track);
             }
 
             return result;
         }
 
-        private List<IPlaylist> ProcessPlaylists(List<VkPlaylist> playlists)
+        private List<IPlaylist> ProcessPlaylists(List<OpenVkNetApi.Models.Audio.Album> playlists)
         {
             return playlists.Select(a => new PlaylistVk(a)
             {
-                IsAddedByCurrentUser = a.OwnerId == _vk.AccessToken?.UserId
+                IsAddedByCurrentUser = a.OwnerId == AppState.UserId
             }).OfType<IPlaylist>().ToList();
         }
     }

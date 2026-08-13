@@ -1,4 +1,4 @@
-﻿using GalaSoft.MvvmLight.Ioc;
+using GalaSoft.MvvmLight.Ioc;
 using GalaSoft.MvvmLight.Messaging;
 using Jupiter.Mvvm;
 using Meridian.Services;
@@ -6,58 +6,48 @@ using Meridian.Utils.Helpers;
 using Meridian.Utils.Messaging;
 using Meridian.View;
 using Meridian.View.Common;
+using OpenVkNetApi;
+using OpenVkNetApi.Models.RequestParameters.Users;
+using OpenVkNetApi.Models.Users;
+using User = OpenVkNetApi.Models.Users.User;
 using System;
+using System.Reflection;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
-using VkLib;
-using VkLib.Auth;
-using VkLib.Core.Users;
-using VkLib.Error;
-using Windows.Security.Authentication.Web;
 using Windows.System;
 
 namespace Meridian.ViewModel
 {
     public class LoginViewModel : ViewModelBase
     {
-        #region Scope settings
+        private OpenVkApi _openVkApi;
 
-        private const VkScopeSettings ScopeSettings =
-            VkScopeSettings.CanAccessAudios |
-            VkScopeSettings.CanAccessVideos |
-            VkScopeSettings.CanAccessFriends |
-            VkScopeSettings.CanAccessGroups |
-            VkScopeSettings.CanAccessWall |
-            VkScopeSettings.CanAccessStatus |
-            VkScopeSettings.CanAccessPhotos;
-
-        #endregion
-
-        private Vk _vk;
-
+        private string _instanceUrl = AppState.InstanceUrl ?? "https://openvk.org";
         private string _login;
         private string _password;
         private bool _isLoginFormVisible;
         private bool _isLoginStartVisible = true;
         private bool _isLoginFormInputEnabled = true;
-
         private bool _isCaptchaVisible;
         private string _captchaImg;
-        private string _captchaSid;
         private string _captchaKey;
 
-        private VkProfile _user;
+        private User _user;
         private string _welcomeText = Resources.GetStringByKey("Login_Start");
 
-        #region Commands
+        public List<string> DefaultInstances { get; } = new List<string>
+        {
+            "https://openvk.org",
+            "http://openvk.xyz",
+            "https://vepurovk.xyz"
+        };
 
-        public DelegateCommand SignInStartCommand { get; private set; }
-
-        public DelegateCommand LoginCommand { get; private set; }
-
-        public DelegateCommand SignUpCommand { get; private set; }
-
-        #endregion
+        public string InstanceUrl
+        {
+            get { return _instanceUrl; }
+            set { Set(ref _instanceUrl, value); }
+        }
 
         public string Login
         {
@@ -71,25 +61,7 @@ namespace Meridian.ViewModel
             set { Set(ref _password, value); }
         }
 
-        public bool IsCaptchaVisible
-        {
-            get { return _isCaptchaVisible; }
-            private set { Set(ref _isCaptchaVisible, value); }
-        }
-
-        public string CaptchaImg
-        {
-            get { return _captchaImg; }
-            private set { Set(ref _captchaImg, value); }
-        }
-
-        public string CaptchaKey
-        {
-            get { return _captchaKey; }
-            set { Set(ref _captchaKey, value); }
-        }
-
-        public VkProfile User
+        public User User
         {
             get { return _user; }
             set { Set(ref _user, value); }
@@ -119,9 +91,37 @@ namespace Meridian.ViewModel
             set { Set(ref _isLoginFormInputEnabled, value); }
         }
 
+        public bool IsCaptchaVisible
+        {
+            get { return _isCaptchaVisible; }
+            set { Set(ref _isCaptchaVisible, value); }
+        }
+
+        public string CaptchaImg
+        {
+            get { return _captchaImg; }
+            set { Set(ref _captchaImg, value); }
+        }
+
+        public string CaptchaKey
+        {
+            get { return _captchaKey; }
+            set { Set(ref _captchaKey, value); }
+        }
+
+        #region Commands
+
+        public DelegateCommand SignInStartCommand { get; private set; }
+
+        public DelegateCommand LoginCommand { get; private set; }
+
+        public DelegateCommand SignUpCommand { get; private set; }
+
+        #endregion
+
         public LoginViewModel()
         {
-            _vk = Ioc.Resolve<Vk>();
+            _openVkApi = SimpleIoc.Default.GetInstance<OpenVkApi>();
 
             RegisterTasks("login");
         }
@@ -139,7 +139,8 @@ namespace Meridian.ViewModel
 
             SignUpCommand = new DelegateCommand(async () =>
             {
-                await Launcher.LaunchUriAsync(new Uri("https://vk.com"));
+                var uri = InstanceUrl ?? "https://openvk.org";
+                await Launcher.LaunchUriAsync(new Uri(uri));
             });
         }
 
@@ -154,43 +155,32 @@ namespace Meridian.ViewModel
 
             try
             {
-                IsCaptchaVisible = false;
+                var cleanUrl = InstanceUrl?.Trim();
+                if (string.IsNullOrEmpty(cleanUrl))
+                    cleanUrl = "https://openvk.org";
 
-                var result = await _vk.Auth.Login(Login, Password, ScopeSettings, _captchaSid, _captchaKey);
-                if (!string.IsNullOrEmpty(result.Token))
+                if (!cleanUrl.StartsWith("http://") && !cleanUrl.StartsWith("https://"))
+                    cleanUrl = "https://" + cleanUrl;
+
+                InstanceUrl = cleanUrl;
+                AppState.InstanceUrl = cleanUrl;
+
+                _openVkApi = SimpleIoc.Default.GetInstance<OpenVkApi>();
+                typeof(OpenVkApi).GetField("_baseUrl", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(_openVkApi, cleanUrl.TrimEnd('/'));
+
+                var authResult = await _openVkApi.AuthorizeAsync(Login, Password);
+                if (authResult != null && !string.IsNullOrEmpty(authResult.AccessToken))
                 {
-                    AppState.VkToken = result;
+                    AppState.Token = authResult.AccessToken;
+                    AppState.UserId = authResult.UserId;
 
                     await OnLogin();
                 }
             }
-            catch (VkCaptchaNeededException ex)
-            {
-                Logger.Info("Unable to login. Captcha needed.");
-
-                IsCaptchaVisible = true;
-                _captchaSid = ex.CaptchaSid;
-                CaptchaImg = ex.CaptchaImg;
-            }
-            catch (VkInvalidClientException ex)
-            {
-                Logger.Error(ex, "Unable to login. Invalid client.");
-
-                t.Error = Resources.GetStringByKey("Login_InvalidClient");
-            }
-            catch (VkNeedValidationException ex)
-            {
-                Logger.Info("Validation requred");
-
-                t.Error = Resources.GetStringByKey("Login_ValidationRequired");
-
-                ValidateUser(ex.RedirectUri);
-            }
             catch (Exception ex)
             {
                 Logger.Error(ex, "Unable to login");
-
-                t.Error = Resources.GetStringByKey("Login_CommonError");
+                t.Error = ex.Message ?? Resources.GetStringByKey("Login_CommonError");
             }
             finally
             {
@@ -199,43 +189,27 @@ namespace Meridian.ViewModel
             }
         }
 
-        private async void ValidateUser(Uri redirectUri)
-        {
-            var result = await WebAuthenticationBroker.AuthenticateAsync(WebAuthenticationOptions.None, redirectUri, new Uri("https://oauth.vk.com/blank.html"));
-            if (result.ResponseStatus == WebAuthenticationStatus.Success)
-            {
-                var token = _vk.OAuth.ProcessAuth(new Uri(result.ResponseData));
-                if (token != null && token.AccessToken != null && token.AccessToken.Token != null)
-                {
-                    TaskError("login", null);
-
-                    token.AccessToken.ExpiresIn = DateTime.MaxValue;
-
-                    _vk.AccessToken = token.AccessToken;
-                    AppState.VkToken = token.AccessToken;
-
-                    await OnLogin();
-                }
-            }
-        }
-
         private async Task OnLogin()
         {
             IsLoginFormVisible = false;
 
-            /*var p = _vk.LoginParams ?? new Dictionary<string, string>()
+            try
             {
-                ["version"] = "4.11.1",
-                ["func_v"] = "5"
-            };
-
-            p["userId"] = _vk.AccessToken.UserId.ToString();
-
-            await _vk.Execute.GetBaseData(_vk.LoginParams);*/
-
-            User = await _vk.Users.Get(userId: _vk.AccessToken.UserId, fields: "photo,photo_100");
-
-            WelcomeText = string.Format(Resources.GetStringByKey("Login_Welcome"), User.FirstName);
+                var users = await _openVkApi.Users.GetAsync(new UsersGetParams { UserIds = AppState.UserId.ToString(), Fields = OpenVkNetApi.Models.Enums.UserFields.Photo100 });
+                User = users?.FirstOrDefault();
+                if (User != null)
+                {
+                    WelcomeText = string.Format(Resources.GetStringByKey("Login_Welcome"), User.FirstName);
+                }
+                else
+                {
+                    WelcomeText = string.Format(Resources.GetStringByKey("Login_Welcome"), Login);
+                }
+            }
+            catch
+            {
+                WelcomeText = string.Format(Resources.GetStringByKey("Login_Welcome"), Login);
+            }
 
             Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = true });
 

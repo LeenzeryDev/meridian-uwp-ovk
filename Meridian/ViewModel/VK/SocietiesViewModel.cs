@@ -1,4 +1,4 @@
-﻿using Jupiter.Mvvm;
+using Jupiter.Mvvm;
 using Meridian.Controls;
 using Meridian.Enum;
 using Meridian.Services.VK;
@@ -6,7 +6,7 @@ using Meridian.View.VK;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
-using VkLib.Core.Groups;
+using OpenVkNetApi.Models.Groups;
 using Windows.UI.Xaml.Controls;
 using Meridian.Utils.Helpers;
 using System;
@@ -21,9 +21,9 @@ namespace Meridian.ViewModel.VK
     {
         private readonly VkUserService _userService;
 
-        private List<VkGroup> _societies;
+        private List<Group> _societies;
 
-        private CollectionViewSource _societiesCollection; //used for grouping
+        private CollectionViewSource _societiesCollection;
 
         protected ObservableCollection<ToolbarItem> _toolbarItems = new ObservableCollection<ToolbarItem>();
 
@@ -35,14 +35,14 @@ namespace Meridian.ViewModel.VK
 
         public DelegateCommand RefreshCommand { get; private set; }
 
-        public DelegateCommand<VkGroup> GoToSocietyCommand { get; private set; }
+        public DelegateCommand<Group> GoToSocietyCommand { get; private set; }
 
         #endregion
 
         /// <summary>
         /// Societies
         /// </summary>
-        public List<VkGroup> Societies
+        public List<Group> Societies
         {
             get { return _societies; }
             private set
@@ -117,7 +117,7 @@ namespace Meridian.ViewModel.VK
 
         protected override void InitializeCommands()
         {
-            GoToSocietyCommand = new DelegateCommand<VkGroup>(society =>
+            GoToSocietyCommand = new DelegateCommand<Group>(society =>
             {
                 NavigationService.Navigate(typeof(SocietyMusicView), new Dictionary<string, object>
                 {
@@ -185,12 +185,10 @@ namespace Meridian.ViewModel.VK
 
             switch (_selectedSortType)
             {
-                //by rating
                 case PeopleSortType.Rating:
                     SocietiesCollection = new CollectionViewSource() { Source = _societies };
                     break;
 
-                //by name
                 case PeopleSortType.Name:
                     SocietiesCollection = new CollectionViewSource()
                     {

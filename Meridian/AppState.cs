@@ -1,7 +1,6 @@
-﻿using Jupiter.Services.Settings;
+using Jupiter.Services.Settings;
 using LastFmLib.Core.Auth;
 using Meridian.Enum;
-using VkLib.Core.Auth;
 using Windows.UI.Xaml;
 
 namespace Meridian
@@ -12,11 +11,29 @@ namespace Meridian
     public static class AppState
     {
         /// <summary>
-        /// Vk access token
+        /// OpenVK access token
         /// </summary>
-        public static VkAccessToken VkToken
+        public static string Token
         {
-            get { return SettingsService.Roaming.Get<VkAccessToken>(); }
+            get { return SettingsService.Roaming.Get<string>(); }
+            set { SettingsService.Roaming.Set(value); }
+        }
+
+        /// <summary>
+        /// OpenVK user ID
+        /// </summary>
+        public static long UserId
+        {
+            get { return SettingsService.Roaming.Get<long>(); }
+            set { SettingsService.Roaming.Set(value); }
+        }
+
+        /// <summary>
+        /// OpenVK instance URL (e.g. https://ovk.to)
+        /// </summary>
+        public static string InstanceUrl
+        {
+            get { return SettingsService.Roaming.Get(defaultValue: "https://openvk.org"); }
             set { SettingsService.Roaming.Set(value); }
         }
 
@@ -43,7 +60,7 @@ namespace Meridian
         /// </summary>
         public static StartPage StartPage
         {
-            get { return SettingsService.Roaming.Get<StartPage>(); }
+            get { return SettingsService.Roaming.Get(defaultValue: StartPage.Mymusic); }
             set { SettingsService.Roaming.Set(value); }
         }
 
@@ -126,14 +143,15 @@ namespace Meridian
 
         public static void Reset()
         {
-            VkToken = null;
+            Token = null;
+            UserId = 0;
             LastFmSession = null;
             EnableScrobbling = false;
             EnableStatusBroadcasting = false;
             Shuffle = false;
             Repeat = RepeatMode.None;
             Volume = 0.5;
-            StartPage = StartPage.Explore;
+            StartPage = StartPage.Mymusic;
         }
     }
 }

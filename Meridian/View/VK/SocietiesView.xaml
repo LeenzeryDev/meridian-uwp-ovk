@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="Meridian.View.VK.SocietiesView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -8,7 +8,7 @@
     xmlns:view="using:Meridian.View.Controls"
     xmlns:appControls="using:Meridian.Controls"
     xmlns:controls="using:Jupiter.Controls"
-    xmlns:groups="using:VkLib.Core.Groups"
+    xmlns:groups="using:OpenVkNetApi.Models.Groups"
     mc:Ignorable="d"
     x:Name="rootElement">
 
@@ -69,7 +69,7 @@
                     </Style>
                 </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="groups:VkGroup">
+                    <DataTemplate x:DataType="groups:Group">
                         <Button Style="{StaticResource SimpleButtonStyle}"
                                 Command="{Binding DataContext.GoToSocietyCommand, ElementName=rootElement}"
                                 CommandParameter="{Binding}">
@@ -82,7 +82,7 @@
                                     <TextBlock Text="" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="36" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                     <Border CornerRadius="80" Width="80" Height="80">
                                         <Border.Background>
-                                            <ImageBrush ImageSource="{Binding PhotoMedium}" Stretch="UniformToFill"/>
+                                            <ImageBrush ImageSource="{Binding Photo100}" Stretch="UniformToFill"/>
                                         </Border.Background>
                                     </Border>
                                 </Grid>

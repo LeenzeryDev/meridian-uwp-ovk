@@ -1,4 +1,4 @@
-﻿using Jupiter.Collections;
+using Jupiter.Collections;
 using Jupiter.Mvvm;
 using Jupiter.Utils.Extensions;
 using Meridian.Enum;
@@ -7,21 +7,20 @@ using Meridian.Model;
 using Meridian.Services;
 using Meridian.Utils.Helpers;
 using Meridian.View.Compact.Vk;
+using OpenVkNetApi.Models.Users;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using VkLib.Core.Users;
-using VkLib.Error;
 using Windows.UI.Xaml.Navigation;
 
 namespace Meridian.ViewModel.VK
 {
     public class FriendMusicViewModel : TracksViewModelBase
     {
-        private VkProfile _friend;
+        private User _friend;
 
         private int _tabIndex;
 
@@ -48,7 +47,7 @@ namespace Meridian.ViewModel.VK
         /// <summary>
         /// Friend
         /// </summary>
-        public VkProfile Friend
+        public User Friend
         {
             get { return _friend; }
             private set
@@ -194,7 +193,7 @@ namespace Meridian.ViewModel.VK
 
         public override void OnNavigatedTo(Dictionary<string, object> parameters, NavigationMode mode)
         {
-            Friend = (VkProfile)parameters["friend"];
+            Friend = (User)parameters["friend"];
 
             base.OnNavigatedTo(parameters, mode);
         }
@@ -262,13 +261,10 @@ namespace Meridian.ViewModel.VK
 
                 Tracks = new ObservableCollection<IAudio>(tracks);
             }
-            catch (VkAccessDeniedException)
-            {
-                TaskError("tracks", Resources.GetStringByKey("Friend_TracksDisabled"));
-            }
             catch (Exception ex)
             {
                 Logger.Error(ex, "Unable to load friend tracks");
+                TaskError("tracks", Resources.GetStringByKey("Friend_TracksDisabled"));
             }
             finally
             {

@@ -1,35 +1,37 @@
-﻿using LastFmLib;
+using GalaSoft.MvvmLight.Ioc;
+using LastFmLib;
 using Meridian.Interfaces;
 using Meridian.Model;
 using Meridian.Utils.Helpers;
+using OpenVkNetApi;
 using System;
 using System.Threading.Tasks;
-using VkLib;
 
 namespace Meridian.Services
 {
     public class ScrobblingService
     {
         private LastFm _lastFm;
-        private Vk _vk;
+        private OpenVkApi _openVkApi => SimpleIoc.Default.GetInstance<OpenVkApi>();
 
-        public ScrobblingService(Vk vk, LastFm lastFm)
+        public ScrobblingService(LastFm lastFm)
         {
             _lastFm = lastFm;
-            _vk = vk;
         }
 
         public async Task SetMusicStatus(AudioVk audio)
         {
-            long aid = 0;
-            long oid = 0;
-            if (audio != null)
+            try
             {
-                aid = long.Parse(audio.Id);
-                oid = long.Parse(audio.OwnerId);
+                if (audio != null && !string.IsNullOrEmpty(audio.Id) && !string.IsNullOrEmpty(audio.OwnerId))
+                {
+                    await _openVkApi.Audio.SetBroadcastAsync($"{audio.OwnerId}_{audio.Id}", AppState.UserId.ToString());
+                }
             }
-
-            var result = await _vk.Audio.SetBroadcast(aid, oid);
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "ScrobblingService.SetMusicStatus failed");
+            }
         }
 
         public async Task<bool> Scrobble(IAudio audio)

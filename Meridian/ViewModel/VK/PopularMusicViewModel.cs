@@ -1,11 +1,10 @@
-﻿using System.Threading.Tasks;
+using System.Threading.Tasks;
 using System;
 using Meridian.Services;
 using System.Collections.ObjectModel;
 using Meridian.Interfaces;
 using System.Collections.Generic;
 using Meridian.Utils.Helpers;
-using VkLib.Core.Audio;
 using System.Linq;
 using Meridian.Controls;
 using Windows.UI.Xaml.Controls;
@@ -15,8 +14,6 @@ namespace Meridian.ViewModel.VK
     public class PopularMusicViewModel : TracksViewModelBase
     {
         private int _selectedFilterTypeIndex;
-        private List<VkGenre> _genres;
-        private VkGenre _selectedGenre;
 
         /// <summary>
         /// Filter types
@@ -42,36 +39,11 @@ namespace Meridian.ViewModel.VK
             }
         }
 
-        /// <summary>
-        /// Genres
-        /// </summary>
-        public List<VkGenre> Genres
-        {
-            get { return _genres; }
-            set { Set(ref _genres, value); }
-        }
-
-        /// <summary>
-        /// Selected genre
-        /// </summary>
-        public VkGenre SelectedGenre
-        {
-            get { return _selectedGenre; }
-            set
-            {
-                if (Set(ref _selectedGenre, value))
-                {
-                    _ = Load();
-                }
-            }
-        }
+        public ObservableCollection<object> Genres { get; } = new ObservableCollection<object>();
+        public object SelectedGenre { get; set; }
 
         public PopularMusicViewModel()
         {
-            _genres = _tracksService.GetGenres();
-            _genres.Insert(0, new VkGenre() { Title = Resources.GetStringByKey("Genres_All") });
-
-            _selectedGenre = _genres.First();
         }
 
         protected override async Task Load(bool force = false)
@@ -82,9 +54,9 @@ namespace Meridian.ViewModel.VK
 
             try
             {
-                var tracks = await _tracksService.GetPopularTracks(foreignOnly: _selectedFilterTypeIndex == 1, genreId: _selectedGenre.Id);
-
-                Tracks = new ObservableCollection<IAudio>(tracks);
+                var tracks = await _tracksService.GetPopularTracks(foreignOnly: _selectedFilterTypeIndex == 1);
+                if (tracks != null)
+                    Tracks = new ObservableCollection<IAudio>(tracks);
             }
             catch (Exception ex)
             {
