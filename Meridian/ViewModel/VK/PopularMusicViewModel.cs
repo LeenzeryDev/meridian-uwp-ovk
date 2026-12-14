@@ -48,15 +48,37 @@ namespace Meridian.ViewModel.VK
 
         protected override async Task Load(bool force = false)
         {
+            var token = ResetTracksCancellationToken();
             IsToolbarEnabled = false;
 
             TaskStarted("tracks");
 
             try
             {
-                var tracks = await _tracksService.GetPopularTracks(foreignOnly: _selectedFilterTypeIndex == 1);
-                if (tracks != null)
-                    Tracks = new ObservableCollection<IAudio>(tracks);
+                var firstPage = true;
+                await _tracksService.GetAllPopularTracksAsync(
+                    foreignOnly: _selectedFilterTypeIndex == 1,
+                    cancellationToken: token,
+                    onPageLoaded: page =>
+                    {
+                        if (token.IsCancellationRequested || page.Count == 0)
+                            return;
+
+                        if (firstPage)
+                        {
+                            firstPage = false;
+                            Tracks = new ObservableCollection<IAudio>(page);
+                            TaskFinished("tracks");
+                            IsToolbarEnabled = true;
+                        }
+                        else
+                        {
+                            AppendTracksPage(page);
+                        }
+                    });
+
+                if (!token.IsCancellationRequested && firstPage)
+                    Tracks = new ObservableCollection<IAudio>();
             }
             catch (Exception ex)
             {
@@ -120,10 +142,22 @@ namespace Meridian.ViewModel.VK
                 Icon = new SymbolIcon(Symbol.Bullets)
             };
 
+            var downloadItem = new ToolbarButton()
+            {
+                Title = Resources.GetStringByKey("Toolbar_Download"),
+                Command = DownloadTracksCommand,
+                Icon = new SymbolIcon(Symbol.Download)
+            };
+
             sortItem.SelectedItem = sortItem.Items.First();
             filterItem.SelectedItem = filterItem.Items.First();
 
-            ToolbarItems = new ObservableCollection<ToolbarItem>(new[] { shuffleItem, (ToolbarItem)sortItem, (ToolbarItem)filterItem, selectionModeItem, refreshItem});
+            ToolbarItems = new ObservableCollection<ToolbarItem>(new[] { shuffleItem, (ToolbarItem)sortItem, (ToolbarItem)filterItem, selectionModeItem, downloadItem, refreshItem });
+        }
+
+        protected override string GetDownloadFolderTitle()
+        {
+            return Resources.GetStringByKey("PageHeader_Popular");
         }
     }
 }

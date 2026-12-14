@@ -193,6 +193,10 @@ namespace Meridian.ViewModel
 
         private async void AudioServiceCurrentAudioChanged(object sender, EventArgs e)
         {
+            _vkStatusUpdated = false;
+            _lastFmScrobbled = false;
+            _lastFmNowPlayingUpdated = false;
+
             RaisePropertyChanged(nameof(CurrentAudio));
 
             await UpdateArtistImage();

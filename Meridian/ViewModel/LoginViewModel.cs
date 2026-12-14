@@ -9,9 +9,9 @@ using Meridian.View.Common;
 using OpenVkNetApi;
 using OpenVkNetApi.Models.RequestParameters.Users;
 using OpenVkNetApi.Models.Users;
+using OpenVkNetApi.Utils;
 using User = OpenVkNetApi.Models.Users.User;
 using System;
-using System.Reflection;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -23,9 +23,11 @@ namespace Meridian.ViewModel
     {
         private OpenVkApi _openVkApi;
 
-        private string _instanceUrl = AppState.InstanceUrl ?? "https://openvk.org";
+        private string _instanceUrl = OpenVkUrlHelper.NormalizeInstanceUrl(AppState.InstanceUrl);
         private string _login;
         private string _password;
+        private string _twoFactorCode;
+        private bool _isTwoFactorVisible;
         private bool _isLoginFormVisible;
         private bool _isLoginStartVisible = true;
         private bool _isLoginFormInputEnabled = true;
@@ -39,7 +41,6 @@ namespace Meridian.ViewModel
         public List<string> DefaultInstances { get; } = new List<string>
         {
             "https://openvk.org",
-            "http://openvk.xyz",
             "https://vepurovk.xyz"
         };
 
@@ -59,6 +60,18 @@ namespace Meridian.ViewModel
         {
             get { return _password; }
             set { Set(ref _password, value); }
+        }
+
+        public string TwoFactorCode
+        {
+            get { return _twoFactorCode; }
+            set { Set(ref _twoFactorCode, value); }
+        }
+
+        public bool IsTwoFactorVisible
+        {
+            get { return _isTwoFactorVisible; }
+            set { Set(ref _isTwoFactorVisible, value); }
         }
 
         public User User
@@ -139,8 +152,9 @@ namespace Meridian.ViewModel
 
             SignUpCommand = new DelegateCommand(async () =>
             {
-                var uri = InstanceUrl ?? "https://openvk.org";
-                await Launcher.LaunchUriAsync(new Uri(uri));
+                var uri = OpenVkUrlHelper.NormalizeInstanceUrl(InstanceUrl);
+                if (Uri.TryCreate(uri, UriKind.Absolute, out var parsedUri))
+                    await Launcher.LaunchUriAsync(parsedUri);
             });
         }
 
@@ -155,27 +169,60 @@ namespace Meridian.ViewModel
 
             try
             {
-                var cleanUrl = InstanceUrl?.Trim();
-                if (string.IsNullOrEmpty(cleanUrl))
-                    cleanUrl = "https://openvk.org";
+                if (!OpenVkUrlHelper.IsValidInstanceUrl(InstanceUrl))
+                {
+                    t.Error = Resources.GetStringByKey("Login_InvalidInstance");
+                    return;
+                }
 
-                if (!cleanUrl.StartsWith("http://") && !cleanUrl.StartsWith("https://"))
-                    cleanUrl = "https://" + cleanUrl;
-
+                var cleanUrl = OpenVkUrlHelper.NormalizeInstanceUrl(InstanceUrl);
                 InstanceUrl = cleanUrl;
                 AppState.InstanceUrl = cleanUrl;
 
                 _openVkApi = SimpleIoc.Default.GetInstance<OpenVkApi>();
-                typeof(OpenVkApi).GetField("_baseUrl", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(_openVkApi, cleanUrl.TrimEnd('/'));
+                _openVkApi.SetBaseUrl(cleanUrl);
 
-                var authResult = await _openVkApi.AuthorizeAsync(Login, Password);
+                var authResult = await _openVkApi.AuthorizeAsync(
+                    Login,
+                    Password,
+                    clientName: "Meridian for OpenVK",
+                    twoFactorCode: string.IsNullOrWhiteSpace(TwoFactorCode) ? null : TwoFactorCode.Trim());
+
                 if (authResult != null && !string.IsNullOrEmpty(authResult.AccessToken))
                 {
+                    _openVkApi.SetAccessToken(authResult.AccessToken);
+
+                    long userId = authResult.UserId;
+                    if (userId == 0)
+                    {
+                        try
+                        {
+                            var profile = await _openVkApi.Account.GetProfileInfoAsync();
+                            if (profile != null)
+                                userId = profile.Id;
+                        }
+                        catch (Exception profileEx)
+                        {
+                            Logger.Error(profileEx, "Unable to resolve user ID from profile info");
+                        }
+                    }
+
                     AppState.Token = authResult.AccessToken;
-                    AppState.UserId = authResult.UserId;
+                    AppState.UserId = userId;
+                    IsTwoFactorVisible = false;
+                    TwoFactorCode = null;
 
                     await OnLogin();
                 }
+                else
+                {
+                    t.Error = Resources.GetStringByKey("Login_CommonError");
+                }
+            }
+            catch (OvkApiException ex) when (OpenVkUrlHelper.IsTwoFactorRequiredError(ex))
+            {
+                IsTwoFactorVisible = true;
+                t.Error = Resources.GetStringByKey("Login_TwoFactorRequired");
             }
             catch (Exception ex)
             {
@@ -199,6 +246,7 @@ namespace Meridian.ViewModel
                 User = users?.FirstOrDefault();
                 if (User != null)
                 {
+                    User.Photo100 = OpenVkUrlHelper.ResolveAbsoluteUrl(_openVkApi, User.Photo100);
                     WelcomeText = string.Format(Resources.GetStringByKey("Login_Welcome"), User.FirstName);
                 }
                 else

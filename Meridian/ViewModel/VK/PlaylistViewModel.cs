@@ -53,17 +53,43 @@ namespace Meridian.ViewModel.VK
             FollowCommand = new DelegateCommand(FollowPlaylist);
         }
 
+        protected override string GetDownloadFolderTitle()
+        {
+            return Playlist?.Title;
+        }
+
         protected override async Task Load(bool force = false)
         {
+            var token = ResetTracksCancellationToken();
             TaskStarted("tracks");
 
             try
             {
-                var tracks = await _tracksService.GetTracks(userId: long.Parse(Playlist.OwnerId), albumId: long.Parse(Playlist.Id), accessKey: Playlist.AccessKey);
-                if (tracks == null)
-                    return;
+                var firstPage = true;
+                await _tracksService.GetAllTracksAsync(
+                    userId: long.Parse(Playlist.OwnerId),
+                    albumId: long.Parse(Playlist.Id),
+                    accessKey: Playlist.AccessKey,
+                    cancellationToken: token,
+                    onPageLoaded: page =>
+                    {
+                        if (token.IsCancellationRequested || page.Count == 0)
+                            return;
 
-                Tracks = new ObservableCollection<IAudio>(tracks);
+                        if (firstPage)
+                        {
+                            firstPage = false;
+                            Tracks = new ObservableCollection<IAudio>(page);
+                            TaskFinished("tracks");
+                        }
+                        else
+                        {
+                            AppendTracksPage(page);
+                        }
+                    });
+
+                if (!token.IsCancellationRequested && firstPage)
+                    Tracks = new ObservableCollection<IAudio>();
             }
             catch (Exception ex)
             {

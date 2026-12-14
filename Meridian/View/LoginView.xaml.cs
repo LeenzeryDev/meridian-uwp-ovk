@@ -73,6 +73,10 @@ namespace Meridian.View
                     {
                         LoginBox.Focus(FocusState.Keyboard);
                     }
+                    else if (TwoFactorForm.Visibility == Visibility.Visible && string.IsNullOrWhiteSpace(TwoFactorBox.Text))
+                    {
+                        TwoFactorBox.Focus(FocusState.Keyboard);
+                    }
                     else if (CaptchaForm.Visibility == Visibility.Visible && string.IsNullOrWhiteSpace(CaptchaBox.Text))
                     {
                         CaptchaBox.Focus(FocusState.Keyboard);
@@ -81,6 +85,17 @@ namespace Meridian.View
                     {
                         ViewModel.LoginCommand.Execute(null);
                     }
+                }
+            }
+        }
+
+        private void TwoFactorBox_KeyDown(object sender, Windows.UI.Xaml.Input.KeyRoutedEventArgs e)
+        {
+            if (e.Key == VirtualKey.Enter)
+            {
+                if (!string.IsNullOrWhiteSpace(TwoFactorBox.Text))
+                {
+                    ViewModel.LoginCommand.Execute(null);
                 }
             }
         }
@@ -94,6 +109,10 @@ namespace Meridian.View
                     if (string.IsNullOrWhiteSpace(PasswordBox.Password))
                     {
                         PasswordBox.Focus(FocusState.Keyboard);
+                    }
+                    else if (TwoFactorForm.Visibility == Visibility.Visible && string.IsNullOrWhiteSpace(TwoFactorBox.Text))
+                    {
+                        TwoFactorBox.Focus(FocusState.Keyboard);
                     }
                     else if (CaptchaForm.Visibility == Visibility.Visible && string.IsNullOrWhiteSpace(CaptchaBox.Text))
                     {
@@ -116,6 +135,11 @@ namespace Meridian.View
                         ((Storyboard)Resources["ShowLoginAnim"]).Begin();
                     else
                         ((Storyboard)Resources["HideLoginAnim"]).Begin();
+                    break;
+
+                case "IsTwoFactorVisible":
+                    if (ViewModel.IsTwoFactorVisible)
+                        TwoFactorBox.Focus(FocusState.Programmatic);
                     break;
             }
         }

@@ -8,12 +8,6 @@ using Jupiter.Services.Navigation;
 
 namespace Jupiter.Application
 {
-    public enum StartKind
-    {
-        Launch,
-        Activate
-    }
-
     public abstract class JupiterApp : Windows.UI.Xaml.Application
     {
         private bool _isMinimized = false;

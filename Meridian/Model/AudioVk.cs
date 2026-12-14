@@ -1,5 +1,8 @@
 using System;
+using GalaSoft.MvvmLight.Ioc;
 using Meridian.Interfaces;
+using Meridian.Utils.Helpers;
+using OpenVkNetApi;
 using OpenVkNetApi.Models.Audio;
 using Jupiter.Mvvm;
 
@@ -75,39 +78,17 @@ namespace Meridian.Model
             LyricsId = audio.LyricsId ?? 0;
             IsAddedByCurrentUser = audio.Added;
 
-            if (!string.IsNullOrWhiteSpace(audio.Url))
-            {
-                if (Uri.TryCreate(audio.Url, UriKind.Absolute, out var sourceUri))
-                {
-                    Source = sourceUri;
-                }
-                else if (audio.Url.StartsWith("/"))
-                {
-                    var baseUri = AppState.InstanceUrl ?? "https://openvk.org";
-                    if (Uri.TryCreate(new Uri(baseUri), audio.Url, out var fullUri))
-                        Source = fullUri;
-                }
-            }
+            var api = SimpleIoc.Default.IsRegistered<OpenVkApi>()
+                ? SimpleIoc.Default.GetInstance<OpenVkApi>()
+                : null;
 
-            var coverUrl = audio.Album?.Thumb?.Photo300 ?? audio.Album?.CoverUrl;
-            if (!string.IsNullOrWhiteSpace(coverUrl))
-            {
-                if (Uri.TryCreate(coverUrl, UriKind.Absolute, out var coverUri))
-                {
-                    AlbumCover = coverUri;
-                }
-                else if (coverUrl.StartsWith("/"))
-                {
-                    var baseUri = AppState.InstanceUrl ?? "https://openvk.org";
-                    if (Uri.TryCreate(new Uri(baseUri), coverUrl, out var fullCoverUri))
-                        AlbumCover = fullCoverUri;
-                }
-            }
+            Source = OpenVkUrlHelper.ResolveAbsoluteUri(api, audio.Url);
 
-            if (AlbumCover == null)
-            {
-                AlbumCover = new Uri("ms-appx:///Resources/Images/Player/DefaultCover-Light.png");
-            }
+            var coverUrl = audio.Album?.Thumb?.Photo600
+                ?? audio.Album?.Thumb?.Photo300
+                ?? audio.Album?.Thumb?.Photo135
+                ?? audio.Album?.CoverUrl;
+            AlbumCover = OpenVkUrlHelper.ResolveAbsoluteUri(api, coverUrl);
         }
     }
 }

@@ -8,63 +8,85 @@ using System.Net.Http.Headers;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 
-namespace VkLib.Core
+namespace DeezerLib.Core
 {
     /// <summary>
-    /// An object that performs request to server
+    /// An object that performs HTTP requests to the Deezer public API.
     /// </summary>
-    internal class CoreRequest
+    internal static class CoreRequest
     {
+        private static readonly HttpClient SharedHttpClient = CreateHttpClient();
+
         public static async Task<JObject> GetAsync(string url, Dictionary<string, string> parameters)
         {
-            var uri = new Uri(url);
-            var fullUri = GetFullUri(uri, parameters);
-
-            Debug.WriteLine($"GET {fullUri}");
-
-            var httpClient = GetHttpClient();
-
-            HttpResponseMessage responseMessage = await httpClient.GetAsync(fullUri);
-            var content = await responseMessage.Content.ReadAsStringAsync();
-            if (!string.IsNullOrEmpty(content))
+            try
             {
-                Debug.WriteLine($"Response {content}");
+                var uri = new Uri(url);
+                var fullUri = GetFullUri(uri, parameters);
 
-                var response = JObject.Parse(content);
+                Debug.WriteLine($"GET {fullUri}");
 
-                return response;
+                using (var responseMessage = await SharedHttpClient.GetAsync(fullUri).ConfigureAwait(false))
+                {
+                    if (!responseMessage.IsSuccessStatusCode)
+                        return null;
+
+                    var content = await responseMessage.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (string.IsNullOrWhiteSpace(content))
+                        return null;
+
+                    var response = JObject.Parse(content);
+                    if (response["error"] != null)
+                        return null;
+
+                    return response;
+                }
             }
-
-            return null;
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Deezer GET failed: {ex.Message}");
+                return null;
+            }
         }
 
         public static async Task<JObject> PostAsync(string url, Dictionary<string, string> parameters)
         {
-            var uri = new Uri(url);
-            Debug.WriteLine($"POST {uri}");
-
-            var httpClient = GetHttpClient();
-
-            var postContent = new FormUrlEncodedContent(parameters);
-            postContent.Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
-
-            HttpResponseMessage responseMessage = await httpClient.PostAsync(uri, postContent);
-            var content = await responseMessage.Content.ReadAsStringAsync();
-            if (!string.IsNullOrEmpty(content))
+            try
             {
-                var response = JObject.Parse(content);
+                var uri = new Uri(url);
+                Debug.WriteLine($"POST {uri}");
 
-                return response;
+                var postContent = new FormUrlEncodedContent(parameters);
+                postContent.Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
+
+                using (var responseMessage = await SharedHttpClient.PostAsync(uri, postContent).ConfigureAwait(false))
+                {
+                    if (!responseMessage.IsSuccessStatusCode)
+                        return null;
+
+                    var content = await responseMessage.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (string.IsNullOrWhiteSpace(content))
+                        return null;
+
+                    var response = JObject.Parse(content);
+                    if (response["error"] != null)
+                        return null;
+
+                    return response;
+                }
             }
-
-            return null;
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Deezer POST failed: {ex.Message}");
+                return null;
+            }
         }
 
         private static Uri GetFullUri(Uri baseUri, Dictionary<string, string> parameters)
         {
             if (parameters != null && parameters.Count > 0)
             {
-                var paramStr = string.Join("&", parameters.Select(kp => $"{Uri.EscapeDataString(kp.Key)}={Uri.EscapeDataString(kp.Value)}"));
+                var paramStr = string.Join("&", parameters.Select(kp => $"{Uri.EscapeDataString(kp.Key)}={Uri.EscapeDataString(kp.Value ?? string.Empty)}"));
 
                 return new Uri(string.Concat(baseUri, "?", paramStr));
             }
@@ -72,7 +94,7 @@ namespace VkLib.Core
             return baseUri;
         }
 
-        private static HttpClient GetHttpClient()
+        private static HttpClient CreateHttpClient()
         {
             var handler = new HttpClientHandler();
             if (handler.SupportsAutomaticDecompression)
@@ -81,7 +103,12 @@ namespace VkLib.Core
                                                  DecompressionMethods.Deflate;
             }
 
-            return new HttpClient(handler);
+            var client = new HttpClient(handler)
+            {
+                Timeout = TimeSpan.FromSeconds(6)
+            };
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Meridian-OpenVK/7.1");
+            return client;
         }
     }
 }

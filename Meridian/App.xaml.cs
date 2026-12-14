@@ -49,8 +49,6 @@ namespace Meridian
         {
             Logger.AppStart();
 
-            TimeBombHelper.Initialize();
-
             DispatcherHelper.Initialize();
             CoreApplication.GetCurrentView().TitleBar.ExtendViewIntoTitleBar = true;
             
@@ -75,7 +73,7 @@ namespace Meridian
             }
             else
             {
-                var cleanUrl = AppState.InstanceUrl ?? "https://openvk.org";
+                var cleanUrl = OpenVkUrlHelper.NormalizeInstanceUrl(AppState.InstanceUrl);
                 openVk.SetBaseUrl(cleanUrl);
                 openVk.SetAccessToken(AppState.Token);
 
@@ -86,21 +84,6 @@ namespace Meridian
                 else
                     NavigationService.Navigate(typeof(ExploreView));
             }
-
-            //if (TimeBombHelper.HasExpired())
-            //{
-            //    var dialog = new MessageDialog(Utils.Helpers.Resources.GetStringByKey("TimeBomb_ExpiredContent"), Utils.Helpers.Resources.GetStringByKey("TimeBomb_ExpiredTitle"));
-            //    dialog.Commands.Add(new UICommand(Utils.Helpers.Resources.GetStringByKey("TimeBomb_Install"), async command =>
-            //    {
-            //        await Launcher.LaunchUriAsync(new Uri("https://www.microsoft.com/store/apps/9wzdncrdmsq3"));
-            //    }));
-
-            //    dialog.Commands.Add(new UICommand(Utils.Helpers.Resources.GetStringByKey("Close")));
-
-            //    await dialog.ShowAsync();
-
-            //    Application.Current.Exit();
-            //}
         }
 
         public override async void OnSuspending(SuspendingEventArgs e)

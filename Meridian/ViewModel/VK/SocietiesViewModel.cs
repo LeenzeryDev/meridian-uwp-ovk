@@ -117,6 +117,8 @@ namespace Meridian.ViewModel.VK
 
         protected override void InitializeCommands()
         {
+            RefreshCommand = new DelegateCommand(Load);
+
             GoToSocietyCommand = new DelegateCommand<Group>(society =>
             {
                 NavigationService.Navigate(typeof(SocietyMusicView), new Dictionary<string, object>

@@ -6,13 +6,6 @@ using Windows.UI.Xaml.Controls;
 
 namespace Meridian.Utils.Helpers
 {
-    public enum ContextMenuContext
-    {
-        Common,
-        NowPlaying,
-        Player
-    }
-
     public static class ContextMenuHelper
     {
         public static MenuFlyout GetTrackMenu(IAudio track, ContextMenuContext context)
@@ -50,6 +43,8 @@ namespace Meridian.Utils.Helpers
                     menu.Items?.Add(new MenuFlyoutItem() { Text = Resources.GetStringByKey("ContextMenu_RemoveFromNowPlaying"), Command = ViewModelLocator.Main.RemoveTrackFromNowPlayingCommand, CommandParameter = track });
             }
 
+            menu.Items?.Add(new MenuFlyoutItem() { Text = Resources.GetStringByKey("ContextMenu_Download"), Command = ViewModelLocator.Main.DownloadTrackCommand, CommandParameter = track });
+
             if (track is AudioVk)
                 menu.Items?.Add(new MenuFlyoutItem() { Text = Resources.GetStringByKey("ContextMenu_Lyrics"), Command = ViewModelLocator.Main.ShowTrackLyricsCommand, CommandParameter = track, IsEnabled = ((AudioVk)track).LyricsId != 0 });
 
@@ -67,6 +62,7 @@ namespace Meridian.Utils.Helpers
             var menu = new MenuFlyout();
 
             menu.Items?.Add(new MenuFlyoutItem() { Text = Resources.GetStringByKey("ContextMenu_Play"), Command = ViewModelLocator.Main.PlayPlaylistCommand, CommandParameter = playlist });
+            menu.Items?.Add(new MenuFlyoutItem() { Text = Resources.GetStringByKey("ContextMenu_Download"), Command = ViewModelLocator.Main.DownloadPlaylistCommand, CommandParameter = playlist });
 
             if (playlist.IsAddedByCurrentUser)
             {

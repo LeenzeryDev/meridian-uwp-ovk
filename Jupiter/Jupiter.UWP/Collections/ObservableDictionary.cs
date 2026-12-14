@@ -4,32 +4,15 @@ using Windows.Foundation.Collections;
 
 namespace Jupiter.Collections
 {
-    public interface IObservableDictionary<K, V> : IObservableMap<K, V>
-    {
-    }
-
     public class ObservableDictionary<K, V> : IObservableDictionary<K, V>
     {
-        private class ObservableDictionaryChangedEventArgs : IMapChangedEventArgs<K>
-        {
-            public ObservableDictionaryChangedEventArgs(CollectionChange change, K key)
-            {
-                CollectionChange = change;
-                Key = key;
-            }
-
-            public CollectionChange CollectionChange { get; private set; }
-
-            public K Key { get; private set; }
-        }
-
         private Dictionary<K, V> _dictionary = new Dictionary<K, V>();
 
         public event MapChangedEventHandler<K, V> MapChanged;
 
         private void RaiseMapChanged(CollectionChange change, K key)
         {
-            MapChanged?.Invoke(this, new ObservableDictionaryChangedEventArgs(change, key));
+            MapChanged?.Invoke(this, new ObservableDictionaryChangedEventArgs<K>(change, key));
         }
 
         public void Add(K key, V value)

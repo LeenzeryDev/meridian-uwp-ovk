@@ -13,7 +13,7 @@ namespace Meridian.Services
 {
     public class ImageService
     {
-        private IImageResolver _lastFmImageResolver;
+        private IImageResolver _imageResolver;
 
         private CacheService _cacheService;
 
@@ -21,7 +21,7 @@ namespace Meridian.Services
 
         public ImageService()
         {
-            _lastFmImageResolver = new LastFmImageResolver();
+            _imageResolver = new OpenVkImageResolver();
 
             _cacheService = Ioc.Resolve<CacheService>();
         }
@@ -161,14 +161,14 @@ namespace Meridian.Services
 
         private async Task<Uri> ResolveAlbumCoverUri(string artist, string title)
         {
-            var uri = await _lastFmImageResolver.GetAlbumCover(artist, title);
+            var uri = await _imageResolver.GetAlbumCover(artist, title);
 
             return uri;
         }
 
         private async Task<Uri> ResolveArtistImageUri(string artist, bool big = true)
         {
-            var uri = await _lastFmImageResolver.GetArtistImageUri(artist, big);
+            var uri = await _imageResolver.GetArtistImageUri(artist, big);
 
             return uri;
         }

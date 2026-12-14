@@ -24,6 +24,11 @@ namespace Meridian.ViewModel.Discovery
         /// </summary>
         public DelegateCommand<IAudio> PlayTrackCommand { get; protected set; }
 
+        /// <summary>
+        /// Download album command
+        /// </summary>
+        public DelegateCommand DownloadAlbumCommand { get; private set; }
+
         #endregion
 
         /// <summary>
@@ -72,6 +77,14 @@ namespace Meridian.ViewModel.Discovery
             PlayTrackCommand = new DelegateCommand<IAudio>(track =>
             {
                 AudioService.Instance.PlayAudio(track, Tracks.OfType<IAudio>().ToList());
+            });
+
+            DownloadAlbumCommand = new DelegateCommand(async () =>
+            {
+                if (Tracks == null || Tracks.Count == 0)
+                    return;
+
+                await ViewModelLocator.Main.DownloadTracksAsync(Tracks.OfType<IAudio>().ToList(), Album?.Title);
             });
         }
 

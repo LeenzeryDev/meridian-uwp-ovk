@@ -109,13 +109,17 @@
     <ErrorReport>prompt</ErrorReport>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Application\IStateItems.cs" />
+    <Compile Include="Application\StartKind.cs" />
     <Compile Include="Application\StateItems.cs" />
     <Compile Include="Behavior\ContextMenuBehavior.cs" />
     <Compile Include="Collections\IncrementalLoadingCollection.cs" />
     <Compile Include="Application\JupiterApp.cs" />
     <Compile Include="Application\NavigationServiceList.cs" />
     <Compile Include="Application\WindowWrapper.cs" />
+    <Compile Include="Collections\IObservableDictionary.cs" />
     <Compile Include="Collections\ObservableDictionary.cs" />
+    <Compile Include="Collections\ObservableDictionaryChangedEventArgs.cs" />
     <Compile Include="Controls\LoadingIndicator.cs" />
     <Compile Include="Converters\BooleanToObjectConverter.cs" />
     <Compile Include="Converters\BooleanToVisibilityConverter.cs" />
@@ -129,6 +133,7 @@
     <Compile Include="Converters\TimeSpanConverter.cs" />
     <Compile Include="Mvvm\BindableBase.cs" />
     <Compile Include="Mvvm\DelegateCommand.cs" />
+    <Compile Include="Mvvm\DelegateCommandOfT.cs" />
     <Compile Include="Mvvm\OperationToken.cs" />
     <Compile Include="Mvvm\OperationTokenCollection.cs" />
     <Compile Include="Mvvm\ViewModelBase.cs" />

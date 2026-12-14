@@ -147,6 +147,9 @@
   <data name="ContextMenu_CopyTitle" xml:space="preserve">
     <value>Copy artist and title</value>
   </data>
+  <data name="ContextMenu_Download" xml:space="preserve">
+    <value>Download</value>
+  </data>
   <data name="ContextMenu_Edit" xml:space="preserve">
     <value>Edit</value>
   </data>
@@ -225,6 +228,9 @@
   <data name="Login_InvalidClient" xml:space="preserve">
     <value>Please check your login and password and try again</value>
   </data>
+  <data name="Login_InvalidInstance" xml:space="preserve">
+    <value>Invalid OpenVK instance URL</value>
+  </data>
   <data name="Login_LoginPlaceholder" xml:space="preserve">
     <value>Login, phone or e-mail</value>
   </data>
@@ -235,13 +241,19 @@
     <value>Sign In</value>
   </data>
   <data name="Login_SignInVk" xml:space="preserve">
-    <value>Sign In with VK</value>
+    <value>Sign In with OpenVK</value>
   </data>
   <data name="Login_SignUpVk" xml:space="preserve">
-    <value>New to VK? Sign Up for free</value>
+    <value>New to OpenVK? Sign Up for free</value>
   </data>
   <data name="Login_Start" xml:space="preserve">
     <value>Let's get started</value>
+  </data>
+  <data name="Login_TwoFactorPlaceholder" xml:space="preserve">
+    <value>2FA code</value>
+  </data>
+  <data name="Login_TwoFactorRequired" xml:space="preserve">
+    <value>Two-factor authentication code is required</value>
   </data>
   <data name="Login_ValidationRequired" xml:space="preserve">
     <value>Validation is required</value>
@@ -382,7 +394,7 @@
     <value>ACCOUNTS</value>
   </data>
   <data name="Settings_AccountsVk" xml:space="preserve">
-    <value>VK</value>
+    <value>OpenVK</value>
   </data>
   <data name="Settings_EnabledBackgroundArt" xml:space="preserve">
     <value>Show artist image on background</value>
@@ -439,7 +451,7 @@
     <value>Light</value>
   </data>
   <data name="Settings_VkUpdateStatus" xml:space="preserve">
-    <value>Broadcast music to VK status</value>
+    <value>Broadcast music to OpenVK status</value>
   </data>
   <data name="ShowMore" xml:space="preserve">
     <value>Show more</value>
@@ -473,6 +485,39 @@
   </data>
   <data name="Toolbar_ClearAll" xml:space="preserve">
     <value>Clear all</value>
+  </data>
+  <data name="Toolbar_Download" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="Toolbar_DownloadAllMyMusic" xml:space="preserve">
+    <value>Download all songs</value>
+  </data>
+  <data name="Toolbar_DownloadSelected" xml:space="preserve">
+    <value>Download selected</value>
+  </data>
+  <data name="Download_BatchProgress" xml:space="preserve">
+    <value>Downloading {0} of {1}: {2}</value>
+  </data>
+  <data name="Download_Cancelled" xml:space="preserve">
+    <value>Download cancelled</value>
+  </data>
+  <data name="Download_CompletedBatch" xml:space="preserve">
+    <value>Downloaded {0}, skipped {1}, failed {2}</value>
+  </data>
+  <data name="Download_CompletedSingle" xml:space="preserve">
+    <value>Downloaded: {0}</value>
+  </data>
+  <data name="Download_Failed" xml:space="preserve">
+    <value>Unable to download track</value>
+  </data>
+  <data name="Download_LoadingTracks" xml:space="preserve">
+    <value>Loading tracks...</value>
+  </data>
+  <data name="Download_NoTracks" xml:space="preserve">
+    <value>No tracks available to download</value>
+  </data>
+  <data name="Download_TrackProgress" xml:space="preserve">
+    <value>Downloading: {0}</value>
   </data>
   <data name="Toolbar_PlayAll" xml:space="preserve">
     <value>Play all</value>

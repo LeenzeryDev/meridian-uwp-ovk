@@ -116,6 +116,8 @@ namespace Meridian.ViewModel.VK
 
         protected override void InitializeCommands()
         {
+            RefreshCommand = new DelegateCommand(Load);
+
             GoToFriendCommand = new DelegateCommand<User>(friend =>
             {
                 NavigationService.Navigate(typeof(FriendMusicView), new Dictionary<string, object>

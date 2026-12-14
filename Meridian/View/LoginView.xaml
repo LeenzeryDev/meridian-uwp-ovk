@@ -80,7 +80,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition />
                                 </Grid.ColumnDefinitions>
-                                <Path Data="{StaticResource VkLogo}" Fill="{TemplateBinding Foreground}" Stretch="UniformToFill" Height="12" Margin="0,1,10,0" VerticalAlignment="Center"/>
+                                <Path Data="{StaticResource VkLogo}" Fill="{TemplateBinding Foreground}" Stretch="Uniform" Width="14" Height="14" Margin="0,1,10,0" VerticalAlignment="Center"/>
                                 <ContentPresenter Grid.Column="1" x:Name="ContentPresenter" AutomationProperties.AccessibilityView="Raw" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" ContentTemplate="{TemplateBinding ContentTemplate}" ContentTransitions="{TemplateBinding ContentTransitions}" Content="{TemplateBinding Content}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
                             </Grid>
                         </Grid>
@@ -535,6 +535,14 @@
                                          PlaceholderText="{Binding [Login_PasswordPlaceholder], Source={StaticResource Resources}}"
                                          IsEnabled="{Binding IsLoginFormInputEnabled}"
                                          Margin="0,7,0,0" KeyDown="PasswordBox_KeyDown"/>
+
+                            <!-- Two-factor authentication code -->
+                            <StackPanel x:Name="TwoFactorForm" Margin="0,7,0,0" Visibility="{Binding IsTwoFactorVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBox x:Name="TwoFactorBox" Text="{Binding TwoFactorCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource LoginTextBoxStyle}"
+                                         PlaceholderText="{Binding [Login_TwoFactorPlaceholder], Source={StaticResource Resources}}"
+                                         IsEnabled="{Binding IsLoginFormInputEnabled}"
+                                         IsTextPredictionEnabled="False" IsSpellCheckEnabled="False" KeyDown="TwoFactorBox_KeyDown"/>
+                            </StackPanel>
 
                             <!-- Captcha form -->
                             <StackPanel x:Name="CaptchaForm" Margin="0,10,0,0" Visibility="{Binding IsCaptchaVisible, Converter={StaticResource BoolToVisibilityConverter}}">

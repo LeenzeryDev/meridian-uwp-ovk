@@ -167,6 +167,7 @@ namespace Meridian.ViewModel.VK
         {
             Messenger.Default.Unregister<MessageMyMusicChanged>(this, OnMessageMyMusicChanged);
             Messenger.Default.Unregister<MessagePlaylistRemoved>(this, OnMessagePlaylistRemoved);
+            base.OnNavigatingFrom(e);
         }
 
         protected override void InitializeCommands()
@@ -242,6 +243,25 @@ namespace Meridian.ViewModel.VK
                 InitializePostsToolbarItems();
         }
 
+        protected override void InitializeTracksToolbarItems()
+        {
+            base.InitializeTracksToolbarItems();
+
+            var downloadAllItem = new ToolbarButton()
+            {
+                Title = Resources.GetStringByKey("Toolbar_DownloadAllMyMusic"),
+                Icon = new SymbolIcon(Symbol.Download),
+                Command = ViewModelLocator.Main.DownloadAllMyTracksCommand
+            };
+
+            ToolbarItems.Add(downloadAllItem);
+        }
+
+        protected override string GetDownloadFolderTitle()
+        {
+            return SelectedAlbum?.Title ?? Resources.GetStringByKey("PageHeader_MyMusic");
+        }
+
         #endregion
 
         protected override async Task Load(bool force = false)
@@ -278,23 +298,60 @@ namespace Meridian.ViewModel.VK
 
         private async Task LoadTracks(string playlistId = null, bool withoutPlaylistOnly = false)
         {
+            var token = ResetTracksCancellationToken();
             TaskStarted("tracks");
 
             try
             {
                 var albumId = playlistId != null ? long.Parse(playlistId) : 0;
-                var tracks = await _tracksService.GetTracks(albumId: albumId);
-                if (tracks == null)
-                    return;
+                var firstPage = true;
+                var loaded = await _tracksService.GetAllTracksAsync(
+                    albumId: albumId,
+                    cancellationToken: token,
+                    onPageLoaded: page =>
+                    {
+                        if (token.IsCancellationRequested)
+                            return;
 
-                if (withoutPlaylistOnly)
-                    tracks = tracks?.Where(t => t.PlaylistId == 0).ToList();
+                        var filtered = withoutPlaylistOnly
+                            ? page.Where(t => t.PlaylistId == 0).ToList()
+                            : page;
 
-                if (Tracks != null)
-                    Tracks.CollectionChanged -= Tracks_CollectionChanged;
+                        if (filtered.Count == 0)
+                            return;
 
-                Tracks = new ObservableCollection<IAudio>(tracks);
-                Tracks.CollectionChanged += Tracks_CollectionChanged;
+                        if (firstPage)
+                        {
+                            firstPage = false;
+
+                            if (Tracks != null)
+                                Tracks.CollectionChanged -= Tracks_CollectionChanged;
+
+                            Tracks = new ObservableCollection<IAudio>(filtered);
+                            Tracks.CollectionChanged += Tracks_CollectionChanged;
+                            TaskFinished("tracks");
+
+                            if (!Tracks.IsNullOrEmpty() && AudioService.Instance.CurrentPlaylist.Items.Count == 0)
+                            {
+                                AudioService.Instance.SetCurrentPlaylist(new AudioPlaylist(Tracks));
+                            }
+                        }
+                        else if (Tracks != null)
+                        {
+                            Tracks.CollectionChanged -= Tracks_CollectionChanged;
+                            AppendTracksPage(filtered);
+                            Tracks.CollectionChanged += Tracks_CollectionChanged;
+                        }
+                    });
+
+                if (!token.IsCancellationRequested && firstPage)
+                {
+                    if (Tracks != null)
+                        Tracks.CollectionChanged -= Tracks_CollectionChanged;
+
+                    Tracks = new ObservableCollection<IAudio>();
+                    Tracks.CollectionChanged += Tracks_CollectionChanged;
+                }
             }
             catch (Exception ex)
             {
@@ -303,11 +360,6 @@ namespace Meridian.ViewModel.VK
             finally
             {
                 TaskFinished("tracks");
-            }
-
-            if (!Tracks.IsNullOrEmpty() && AudioService.Instance.CurrentPlaylist.Items.Count == 0)
-            {
-                AudioService.Instance.SetCurrentPlaylist(new AudioPlaylist(Tracks));
             }
         }
 
@@ -392,7 +444,7 @@ namespace Meridian.ViewModel.VK
                 var result = await _tracksService.GetWallPosts();
                 _wallPostsTotalCount = result.TotalCount;
                 WallPosts = new IncrementalLoadingCollection<AudioPost>(result.Posts ?? new List<AudioPost>());
-                WallPosts.HasMoreItemsRequested = () => WallPosts.Count > _wallPostsTotalCount;
+                WallPosts.HasMoreItemsRequested = () => WallPosts.Count < _wallPostsTotalCount;
                 WallPosts.OnMoreItemsRequested = LoadMoreWallPosts;
             }
             catch (Exception ex)
@@ -408,7 +460,7 @@ namespace Meridian.ViewModel.VK
             try
             {
                 var result = await _tracksService.GetWallPosts((int)count, _wallPosts.Count);
-                _totalPlaylistsCount = result.TotalCount;
+                _wallPostsTotalCount = result.TotalCount;
                 return result.Posts;
             }
             catch (Exception ex)

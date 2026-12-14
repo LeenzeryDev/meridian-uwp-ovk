@@ -9,6 +9,9 @@ namespace DeezerLib.Data
 
         public string Title { get; set; }
 
+        [JsonProperty("cover")]
+        public string Cover { get; set; }
+
         [JsonProperty("cover_small")]
         public string CoverSmall { get; set; }
 

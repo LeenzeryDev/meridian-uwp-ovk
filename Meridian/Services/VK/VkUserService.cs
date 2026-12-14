@@ -1,5 +1,6 @@
 using GalaSoft.MvvmLight.Ioc;
 using GalaSoft.MvvmLight.Messaging;
+using Meridian.Utils.Helpers;
 using Meridian.Utils.Messaging;
 using OpenVkNetApi;
 using OpenVkNetApi.Utils;
@@ -35,9 +36,11 @@ namespace Meridian.Services.VK
                     Fields = UserFields.Photo100 | UserFields.Photo400Orig | UserFields.Photo50 | UserFields.Photo200
                 });
 
-                return users?.FirstOrDefault();
+                var user = users?.FirstOrDefault();
+                NormalizeUserPhotos(user);
+                return user;
             }
-            catch (OvkApiException ex) when (ex.ErrorCode == 5)
+            catch (OvkApiException ex) when (OpenVkUrlHelper.IsInvalidTokenError(ex))
             {
                 Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
             }
@@ -66,8 +69,15 @@ namespace Meridian.Services.VK
 
                 if (response != null && response.Items != null)
                 {
+                    foreach (var friend in response.Items)
+                        NormalizeUserPhotos(friend);
+
                     result = (response.Items, response.Count);
                 }
+            }
+            catch (OvkApiException ex) when (OpenVkUrlHelper.IsInvalidTokenError(ex))
+            {
+                Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
             }
             catch (Exception ex)
             {
@@ -95,8 +105,15 @@ namespace Meridian.Services.VK
 
                 if (response != null && response.Items != null)
                 {
+                    foreach (var group in response.Items)
+                        NormalizeGroupPhotos(group);
+
                     result = (response.Items, response.Count);
                 }
+            }
+            catch (OvkApiException ex) when (OpenVkUrlHelper.IsInvalidTokenError(ex))
+            {
+                Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
             }
             catch (Exception ex)
             {
@@ -104,6 +121,27 @@ namespace Meridian.Services.VK
             }
 
             return result;
+        }
+
+        private void NormalizeUserPhotos(User user)
+        {
+            if (user == null)
+                return;
+
+            user.Photo50 = OpenVkUrlHelper.ResolveAbsoluteUrl(_openVkApi, user.Photo50);
+            user.Photo100 = OpenVkUrlHelper.ResolveAbsoluteUrl(_openVkApi, user.Photo100);
+            user.Photo200 = OpenVkUrlHelper.ResolveAbsoluteUrl(_openVkApi, user.Photo200);
+            user.Photo400Orig = OpenVkUrlHelper.ResolveAbsoluteUrl(_openVkApi, user.Photo400Orig);
+        }
+
+        private void NormalizeGroupPhotos(Group group)
+        {
+            if (group == null)
+                return;
+
+            group.Photo50 = OpenVkUrlHelper.ResolveAbsoluteUrl(_openVkApi, group.Photo50);
+            group.Photo100 = OpenVkUrlHelper.ResolveAbsoluteUrl(_openVkApi, group.Photo100);
+            group.Photo200 = OpenVkUrlHelper.ResolveAbsoluteUrl(_openVkApi, group.Photo200);
         }
     }
 }

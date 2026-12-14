@@ -10,6 +10,8 @@ namespace DeezerLib.Data
 
         public DeezerArtist Artist { get; set; }
 
+        public DeezerAlbum Album { get; set; }
+
         public int Duration { get; set; }
 
         [JsonProperty("track_position")]

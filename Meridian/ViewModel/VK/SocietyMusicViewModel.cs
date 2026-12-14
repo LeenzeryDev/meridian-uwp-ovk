@@ -209,6 +209,11 @@ namespace Meridian.ViewModel.VK
                 InitializePostsToolbarItems();
         }
 
+        protected override string GetDownloadFolderTitle()
+        {
+            return !string.IsNullOrWhiteSpace(SelectedAlbum?.Title) ? SelectedAlbum.Title : Society?.Name;
+        }
+
         #endregion
 
         protected override async Task Load(bool force = false)
@@ -248,19 +253,43 @@ namespace Meridian.ViewModel.VK
 
         private async Task LoadTracks(string playlistId = null, bool withoutPlaylistOnly = false)
         {
+            var token = ResetTracksCancellationToken();
             TaskStarted("tracks");
 
             try
             {
                 var albumId = playlistId != null ? long.Parse(playlistId) : 0;
-                var tracks = await _tracksService.GetTracks(userId: -Society.Id, albumId: albumId);
-                if (tracks == null)
-                    return;
+                var firstPage = true;
+                await _tracksService.GetAllTracksAsync(
+                    userId: -Society.Id,
+                    albumId: albumId,
+                    cancellationToken: token,
+                    onPageLoaded: page =>
+                    {
+                        if (token.IsCancellationRequested)
+                            return;
 
-                if (withoutPlaylistOnly)
-                    tracks = tracks?.Where(t => t.PlaylistId == 0).ToList();
+                        var filtered = withoutPlaylistOnly
+                            ? page.Where(t => t.PlaylistId == 0).ToList()
+                            : page;
 
-                Tracks = new ObservableCollection<IAudio>(tracks);
+                        if (filtered.Count == 0)
+                            return;
+
+                        if (firstPage)
+                        {
+                            firstPage = false;
+                            Tracks = new ObservableCollection<IAudio>(filtered);
+                            TaskFinished("tracks");
+                        }
+                        else
+                        {
+                            AppendTracksPage(filtered);
+                        }
+                    });
+
+                if (!token.IsCancellationRequested && firstPage)
+                    Tracks = new ObservableCollection<IAudio>();
             }
             catch (Exception ex)
             {
@@ -318,7 +347,7 @@ namespace Meridian.ViewModel.VK
                 var result = await _tracksService.GetWallPosts(ownerId: -Society.Id);
                 _wallPostsTotalCount = result.TotalCount;
                 WallPosts = new IncrementalLoadingCollection<AudioPost>(result.Posts ?? new List<AudioPost>());
-                WallPosts.HasMoreItemsRequested = () => WallPosts.Count > _wallPostsTotalCount;
+                WallPosts.HasMoreItemsRequested = () => WallPosts.Count < _wallPostsTotalCount;
                 WallPosts.OnMoreItemsRequested = LoadMoreWallPosts;
             }
             catch (Exception ex)
@@ -334,7 +363,7 @@ namespace Meridian.ViewModel.VK
             try
             {
                 var result = await _tracksService.GetWallPosts((int)count, _wallPosts.Count, ownerId: -Society.Id);
-                _totalPlaylistsCount = result.TotalCount;
+                _wallPostsTotalCount = result.TotalCount;
                 return result.Posts;
             }
             catch (Exception ex)

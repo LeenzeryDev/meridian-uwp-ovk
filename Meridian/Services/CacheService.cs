@@ -13,16 +13,24 @@ namespace Meridian.Services
 {
     public class CacheService
     {
+        private static readonly HttpClient SharedHttpClient = new HttpClient
+        {
+            Timeout = TimeSpan.FromSeconds(10)
+        };
+
         public const string CachePath = "Cache";
         public const string ImageCachePath = CachePath + "\\Image";
 
         public async Task<CachedImage> CacheImageFromUri(Uri sourceUri, string key, int optimalImageWidth = 0)
         {
+            if (sourceUri == null || (sourceUri.Scheme != "http" && sourceUri.Scheme != "https"))
+                return null;
+
             bool cached = false;
 
             try
             {
-                using (var stream = await new HttpClient().GetStreamAsync(sourceUri))
+                using (var stream = await SharedHttpClient.GetStreamAsync(sourceUri))
                 {
                     using (var ms = new MemoryStream())
                     {

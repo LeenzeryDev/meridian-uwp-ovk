@@ -197,10 +197,41 @@
                 <Grid>
                     <Frame x:Name="ContentFrame" x:FieldModifier="public" Navigating="ContentFrame_Navigating" Navigated="ContentFrame_OnNavigated"/>
 
-                    <Border x:Name="MiniPlayerHost" VerticalAlignment="Bottom">
-                        <view:MiniPlayerControl x:Name="MiniPlayer" x:DeferLoadStrategy="Lazy" Visibility="Collapsed"
-                                DataContext="{Binding Player, Source={StaticResource Locator}}"/>
-                    </Border>
+                    <StackPanel VerticalAlignment="Bottom">
+                        <!-- Download status banner -->
+                        <Border Background="{ThemeResource SystemControlBackgroundChromeMediumLowBrush}"
+                                BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+                                BorderThickness="0,1,0,0"
+                                Padding="16,8,16,10"
+                                Visibility="{Binding Main.IsDownloadBannerVisible, Source={StaticResource Locator}, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Main.DownloadStatusText, Source={StaticResource Locator}}"
+                                           FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,10,4"/>
+                                <Button Grid.Column="1" Content="{Binding [Cancel], Source={StaticResource Resources}}"
+                                        Command="{Binding Main.CancelDownloadCommand, Source={StaticResource Locator}}"
+                                        Visibility="{Binding Main.IsDownloading, Source={StaticResource Locator}, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        Style="{StaticResource SimpleButtonStyle}" FontSize="12" Padding="6,0" Margin="0,0,0,4"
+                                        Foreground="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                                <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Minimum="0" Maximum="100"
+                                             Value="{Binding Main.DownloadProgress, Source={StaticResource Locator}}"
+                                             IsIndeterminate="{Binding Main.IsDownloadIndeterminate, Source={StaticResource Locator}}"
+                                             Height="4"/>
+                            </Grid>
+                        </Border>
+
+                        <Border x:Name="MiniPlayerHost">
+                            <view:MiniPlayerControl x:Name="MiniPlayer" x:DeferLoadStrategy="Lazy" Visibility="Collapsed"
+                                    DataContext="{Binding Player, Source={StaticResource Locator}}"/>
+                        </Border>
+                    </StackPanel>
                 </Grid>
             </SplitView.Content>
         </controls:SwipeableSplitView>

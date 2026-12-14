@@ -104,9 +104,21 @@ namespace Meridian.ViewModel.VK
                 Icon = new SymbolIcon(Symbol.Bullets)
             };
 
+            var downloadItem = new ToolbarButton()
+            {
+                Title = Resources.GetStringByKey("Toolbar_Download"),
+                Command = DownloadTracksCommand,
+                Icon = new SymbolIcon(Symbol.Download)
+            };
+
             sortItem.SelectedItem = sortItem.Items.First();
 
-            ToolbarItems = new ObservableCollection<ToolbarItem>(new[] { shuffleItem, (ToolbarItem)sortItem, selectionModeItem });
+            ToolbarItems = new ObservableCollection<ToolbarItem>(new[] { shuffleItem, (ToolbarItem)sortItem, selectionModeItem, downloadItem });
+        }
+
+        protected override string GetDownloadFolderTitle()
+        {
+            return !string.IsNullOrWhiteSpace(Query) ? Query : Resources.GetStringByKey("PageHeader_Search");
         }
 
         protected override void InitializeCommands()

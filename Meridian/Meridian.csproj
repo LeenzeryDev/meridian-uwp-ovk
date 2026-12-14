@@ -123,14 +123,19 @@
     <Compile Include="Controls\PaginationListView.xaml.cs">
       <DependentUpon>PaginationListView.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\IPopupContent.cs" />
     <Compile Include="Controls\PopupControl.xaml.cs">
       <DependentUpon>PopupControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\SearchBox.cs" />
     <Compile Include="Controls\SwipeableSplitView.cs" />
+    <Compile Include="Controls\ToolbarButton.cs" />
     <Compile Include="Controls\ToolbarControl.xaml.cs">
       <DependentUpon>ToolbarControl.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\ToolbarItem.cs" />
+    <Compile Include="Controls\ToolbarItemWrapper.cs" />
+    <Compile Include="Controls\ToolbarPicker.cs" />
     <Compile Include="Converters\AlbumFilterTypeToStringConverter.cs" />
     <Compile Include="Converters\AudioTimeSpanConverter.cs" />
     <Compile Include="Converters\BoolToSelectionModeConverter.cs" />
@@ -162,17 +167,22 @@
     <Compile Include="Model\Discovery\DiscoveryTrack.cs" />
     <Compile Include="Model\Locale.cs" />
     <Compile Include="Model\PlaylistVk.cs" />
+    <Compile Include="Model\PostAuthor.cs" />
+    <Compile Include="Model\ShellMenuItem.cs" />
+    <Compile Include="Model\ShellMenuItemsGroup.cs" />
     <Compile Include="Model\Theme.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Services\Analytics.cs" />
+    <Compile Include="Services\AnalyticsEvent.cs" />
     <Compile Include="Services\AudioService.cs" />
     <Compile Include="Services\CacheService.cs" />
     <Compile Include="Services\Discovery\DiscoveryService.cs" />
     <Compile Include="Services\Discovery\MusicResolveService.cs" />
+    <Compile Include="Services\DownloadService.cs" />
     <Compile Include="Services\ImageService.cs" />
     <Compile Include="Services\Images\IImageResolver.cs" />
-    <Compile Include="Services\Images\LastFmImageResolver.cs" />
+    <Compile Include="Services\Images\OpenVkImageResolver.cs" />
     <Compile Include="Services\Logger.cs" />
-    <Compile Include="Services\Analytics.cs" />
     <Compile Include="RemotePlay\RemotePlayApiClient.cs" />
     <Compile Include="Services\RemotePlayService.cs" />
     <Compile Include="Services\ScrobblingService.cs" />
@@ -183,11 +193,12 @@
       <DependentUpon>Shell.xaml</DependentUpon>
     </Compile>
     <Compile Include="Utils\Extensions\CollectionExtensions.cs" />
+    <Compile Include="Utils\Helpers\ContextMenuContext.cs" />
     <Compile Include="Utils\Helpers\ContextMenuHelper.cs" />
     <Compile Include="Utils\Helpers\DateTimeHelper.cs" />
+    <Compile Include="Utils\Helpers\OpenVkUrlHelper.cs" />
     <Compile Include="Utils\Helpers\Resources.cs" />
     <Compile Include="Utils\Helpers\TextHelper.cs" />
-    <Compile Include="Utils\Helpers\TimeBombHelper.cs" />
     <Compile Include="Utils\Messaging\MessageMyMusicChanged.cs" />
     <Compile Include="Utils\Messaging\MessagePlaylistRemoved.cs" />
     <Compile Include="Utils\Messaging\MessageUserAuthChanged.cs" />
@@ -648,7 +659,7 @@
     <SDKReference Include="Microsoft.VCLibs, Version=14.0">
       <Name>Visual C++ 2015 Runtime for Universal Windows Platform Apps</Name>
     </SDKReference>
-    <SDKReference Include="WindowsMobile, Version=10.0.14393.0">
+    <SDKReference Include="WindowsMobile, Version=10.0.19041.0">
       <Name>Windows Mobile Extensions for the UWP</Name>
     </SDKReference>
   </ItemGroup>
@@ -673,9 +684,6 @@
       <Project>{6aca044c-4d36-409b-a673-899af04c1440}</Project>
       <Name>RemoteKit.Server</Name>
     </ProjectReference>
-    <PackageReference Include="HockeySDK.UWP">
-      <Version>4.1.6</Version>
-    </PackageReference>
     <PackageReference Include="MetroLog">
       <Version>1.0.1</Version>
     </PackageReference>
@@ -692,7 +700,7 @@
       <Version>3.0.0</Version>
     </PackageReference>
     <PackageReference Include="OpenVkNetApi">
-      <Version>0.5.1-alpha.0.2</Version>
+      <Version>0.6.4</Version>
     </PackageReference>
     <PackageReference Include="Win2D.uwp">
       <Version>1.24.0</Version>
@@ -714,9 +722,6 @@
     </PackageReference>
     <PackageReference Include="System.ValueTuple">
       <Version>4.5.0</Version>
-    </PackageReference>
-    <PackageReference Include="Yandex.Metrica">
-      <Version>3.5.1</Version>
     </PackageReference>
   </ItemGroup>
   <PropertyGroup Condition=" '$(VisualStudioVersion)' == '' or '$(VisualStudioVersion)' &lt; '14.0' ">

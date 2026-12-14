@@ -9,6 +9,7 @@ using Windows.UI.Xaml;
 using Meridian.View.VK;
 using Meridian.View.Common;
 using Meridian.Controls;
+using Meridian.Model;
 using Meridian.View.Settings;
 using Meridian.Services;
 
@@ -21,22 +22,6 @@ namespace Meridian
     /// </summary>
     public sealed partial class Shell : Page
     {
-        private class MenuItem
-        {
-            public string Title { get; set; }
-
-            public Type Page { get; set; }
-
-            public object Icon { get; set; }
-        }
-
-        private class MenuItemsGroup
-        {
-            public string Title { get; set; }
-
-            public List<MenuItem> Items { get; set; } = new List<MenuItem>();
-        }
-
         public double DefaultMenuWidth { get; } = 210;
 
         public bool EnableBackgroundArtBlur
@@ -48,28 +33,28 @@ namespace Meridian
             }
         }
 
-        private List<MenuItemsGroup> MenuItems { get; } = new List<MenuItemsGroup>()
+        private List<ShellMenuItemsGroup> MenuItems { get; } = new List<ShellMenuItemsGroup>()
         {
-            new MenuItemsGroup()
+            new ShellMenuItemsGroup()
             {
-                Items = new List<MenuItem>()
+                Items = new List<ShellMenuItem>()
                 {
-                    new MenuItem() { Page = typeof(ExploreView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemExplore") },
-                    new MenuItem() { Page = typeof(NowPlayingView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemNowPlaying") }
+                    new ShellMenuItem() { Page = typeof(ExploreView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemExplore") },
+                    new ShellMenuItem() { Page = typeof(NowPlayingView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemNowPlaying") }
                 }
             },
 
-            new MenuItemsGroup()
+            new ShellMenuItemsGroup()
             {
                 Title = "-",
-                Items = new List<MenuItem>()
+                Items = new List<ShellMenuItem>()
                 {
-                    new MenuItem() { Page = typeof(MyMusicView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemMyMusic") },
-                    //new MenuItem() { Page = typeof(FeedView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemFeed") },
-                    new MenuItem() { Page = typeof(PopularMusicView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemPopular") },
-                    //new MenuItem() { Page = typeof(RecommendationsView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemRecommendations") },
-                    new MenuItem() { Page = typeof(FriendsView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemFriends") },
-                    new MenuItem() { Page = typeof(SocietiesView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemSocieties") }
+                    new ShellMenuItem() { Page = typeof(MyMusicView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemMyMusic") },
+                    //new ShellMenuItem() { Page = typeof(FeedView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemFeed") },
+                    new ShellMenuItem() { Page = typeof(PopularMusicView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemPopular") },
+                    //new ShellMenuItem() { Page = typeof(RecommendationsView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemRecommendations") },
+                    new ShellMenuItem() { Page = typeof(FriendsView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemFriends") },
+                    new ShellMenuItem() { Page = typeof(SocietiesView), Title = Utils.Helpers.Resources.GetStringByKey("Main_MenuItemSocieties") }
                 }
             }
         };
@@ -171,7 +156,7 @@ namespace Meridian
 
         private void MenuListView_OnItemClick(object sender, ItemClickEventArgs e)
         {
-            var item = (MenuItem)e.ClickedItem;
+            var item = (ShellMenuItem)e.ClickedItem;
             if (ContentFrame.SourcePageType == item.Page) //if we are already on required page do nothing
                 return;
 

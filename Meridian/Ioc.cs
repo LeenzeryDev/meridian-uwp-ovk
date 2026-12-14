@@ -1,6 +1,7 @@
 using GalaSoft.MvvmLight.Ioc;
 using LastFmLib;
 using Meridian.Services.VK;
+using Meridian.Utils.Helpers;
 using System.IO;
 using OpenVkNetApi;
 using Windows.Storage;
@@ -16,7 +17,7 @@ namespace Meridian
 
         public static void Setup()
         {
-            SimpleIoc.Default.Register(() => new OpenVkApi(AppState.InstanceUrl ?? "https://openvk.org"));
+            SimpleIoc.Default.Register(() => new OpenVkApi(OpenVkUrlHelper.NormalizeInstanceUrl(AppState.InstanceUrl)));
             SimpleIoc.Default.Register(() => new LastFm(apiKey: "a012acc1e5f8a61bc7e58238ce3021d8", apiSecret: "86776d4f43a72633fb37fb28713a7798"));
             SimpleIoc.Default.Register(() => new Deezer(appId: "229622", secretKey: "da90d8606bf99c8e1b403a80e03aefa3"));
 
@@ -27,6 +28,7 @@ namespace Meridian
             SimpleIoc.Default.Register<DiscoveryService>();
             SimpleIoc.Default.Register<MusicResolveService>();
             SimpleIoc.Default.Register<ScrobblingService>();
+            SimpleIoc.Default.Register<DownloadService>();
         }
 
         public static T Resolve<T>()

@@ -15,6 +15,7 @@ using OpenVkNetApi.Models.RequestParameters.Wall;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Meridian.Services.VK
@@ -27,7 +28,7 @@ namespace Meridian.Services.VK
         {
         }
 
-        public async Task<List<IAudio>> GetTracks(long userId = 0, long albumId = 0, int count = 0, string accessKey = null)
+        public async Task<List<IAudio>> GetTracks(long userId = 0, long albumId = 0, int count = 0, string accessKey = null, int offset = 0)
         {
             List<IAudio> result = null;
 
@@ -38,7 +39,8 @@ namespace Meridian.Services.VK
                 {
                     OwnerId = (int)targetUserId,
                     AlbumId = (int)albumId,
-                    Count = count > 0 ? count : 100
+                    Count = count > 0 ? count : 500,
+                    Offset = Math.Max(0, offset)
                 });
 
                 if (response?.Items.IsNullOrEmpty() == false)
@@ -46,7 +48,7 @@ namespace Meridian.Services.VK
                     result = ProcessTracks(response.Items);
                 }
             }
-            catch (OvkApiException ex) when (ex.ErrorCode == 5)
+            catch (OvkApiException ex) when (OpenVkUrlHelper.IsInvalidTokenError(ex))
             {
                 Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
             }
@@ -56,6 +58,198 @@ namespace Meridian.Services.VK
             }
 
             return result;
+        }
+
+        public async Task<List<IAudio>> GetAllTracksAsync(
+            long userId = 0,
+            long albumId = 0,
+            string accessKey = null,
+            CancellationToken cancellationToken = default(CancellationToken),
+            Action<List<IAudio>> onPageLoaded = null)
+        {
+            var result = new List<IAudio>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            try
+            {
+                var targetUserId = userId != 0 ? userId : AppState.UserId;
+                const int batchSize = 500;
+                int offset = 0;
+                bool serverReportedTotal = false;
+                int requestCount = 0;
+
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    var response = await _openVkApi.Audio.GetAsync(new AudioGetParams
+                    {
+                        OwnerId = (int)targetUserId,
+                        AlbumId = albumId > 0 ? (int)albumId : 0,
+                        Count = batchSize,
+                        Offset = offset
+                    });
+
+                    var rawItems = response?.Items;
+                    if (rawItems == null || rawItems.Count == 0)
+                        break;
+
+                    if (response.Count > rawItems.Count)
+                        serverReportedTotal = true;
+
+                    var processed = ProcessTracks(rawItems);
+                    var pageAdded = new List<IAudio>(processed.Count);
+
+                    foreach (var track in processed)
+                    {
+                        var key = $"{track.OwnerId}_{track.Id}_{track.Source}";
+                        if (!string.IsNullOrEmpty(track.Id) && !seen.Add(key))
+                            continue;
+
+                        result.Add(track);
+                        pageAdded.Add(track);
+                    }
+
+                    if (pageAdded.Count > 0 && !cancellationToken.IsCancellationRequested)
+                        onPageLoaded?.Invoke(pageAdded);
+
+                    offset += rawItems.Count;
+
+                    if (pageAdded.Count == 0)
+                        break;
+
+                    if (serverReportedTotal && response.Count > 0 && offset >= response.Count)
+                        break;
+
+                    if (response.Count > 0 && response.Count < 50 && offset >= response.Count)
+                        break;
+
+                    requestCount++;
+                    if (requestCount % 3 == 0)
+                        await Task.Delay(150, cancellationToken);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (OvkApiException ex) when (OpenVkUrlHelper.IsInvalidTokenError(ex))
+            {
+                Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.GetAllTracksAsync failed");
+            }
+
+            return result;
+        }
+
+        public async Task<List<IAudio>> GetAllPopularTracksAsync(
+            bool foreignOnly = false,
+            int genreId = 0,
+            CancellationToken cancellationToken = default(CancellationToken),
+            Action<List<IAudio>> onPageLoaded = null)
+        {
+            var result = new List<IAudio>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            try
+            {
+                const int batchSize = 200;
+                int offset = 0;
+                bool serverReportedTotal = false;
+                int requestCount = 0;
+
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    var response = await _openVkApi.Audio.GetPopularAsync(new AudioListRequestParams
+                    {
+                        GenreId = genreId > 0 ? (int?)genreId : null,
+                        Count = batchSize,
+                        Offset = offset
+                    });
+
+                    var rawItems = response?.Items;
+                    if (rawItems == null || rawItems.Count == 0)
+                        break;
+
+                    if (response.Count > rawItems.Count)
+                        serverReportedTotal = true;
+
+                    var processed = ProcessTracks(rawItems);
+                    var pageAdded = new List<IAudio>(processed.Count);
+
+                    foreach (var track in processed)
+                    {
+                        var key = $"{track.OwnerId}_{track.Id}_{track.Source}";
+                        if (!string.IsNullOrEmpty(track.Id) && !seen.Add(key))
+                            continue;
+
+                        result.Add(track);
+                        pageAdded.Add(track);
+                    }
+
+                    if (pageAdded.Count > 0 && !cancellationToken.IsCancellationRequested)
+                        onPageLoaded?.Invoke(pageAdded);
+
+                    offset += rawItems.Count;
+
+                    if (pageAdded.Count == 0)
+                        break;
+
+                    if (serverReportedTotal && response.Count > 0 && offset >= response.Count)
+                        break;
+
+                    if (response.Count > 0 && response.Count < 50 && offset >= response.Count)
+                        break;
+
+                    requestCount++;
+                    if (requestCount % 3 == 0)
+                        await Task.Delay(150, cancellationToken);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (OvkApiException ex) when (OpenVkUrlHelper.IsInvalidTokenError(ex))
+            {
+                Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.GetAllPopularTracksAsync failed");
+            }
+
+            return result;
+        }
+
+        public async Task<List<IPlaylist>> SearchAlbumsAsync(string query, int limit = 20, int offset = 0)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return new List<IPlaylist>();
+
+            try
+            {
+                var response = await _openVkApi.Audio.SearchAlbumsAsync(new AlbumSearchParams
+                {
+                    Query = query,
+                    Limit = limit > 0 ? limit : 20,
+                    Offset = Math.Max(0, offset)
+                });
+
+                if (response?.Items.IsNullOrEmpty() == false)
+                {
+                    return ProcessPlaylists(response.Items);
+                }
+            }
+            catch (OvkApiException ex) when (OpenVkUrlHelper.IsInvalidTokenError(ex))
+            {
+                Messenger.Default.Send(new MessageUserAuthChanged { IsLoggedIn = false });
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.SearchAlbumsAsync failed");
+            }
+
+            return new List<IPlaylist>();
         }
 
         public async Task<(List<IPlaylist> Playlists, int TotalCount)> GetPlaylists(long userId = 0, int count = 0, int offset = 0, IList<IAudio> tracks = null)
@@ -164,12 +358,13 @@ namespace Meridian.Services.VK
                         if (audioAttachments.Count == 0)
                             continue;
 
+                        var baseUrl = OpenVkUrlHelper.NormalizeInstanceUrl(AppState.InstanceUrl);
                         var post = new AudioPost
                         {
                             Id = newsEntry.Id.ToString(),
                             Text = newsEntry.Text,
-                            PostUri = new Uri($"{AppState.InstanceUrl ?? "https://openvk.org"}/wall{newsEntry.SourceId ?? newsEntry.OwnerId}_{newsEntry.Id}"),
-                            AuthorUri = new Uri($"{AppState.InstanceUrl ?? "https://openvk.org"}/id{newsEntry.FromId}"),
+                            PostUri = new Uri($"{baseUrl}/wall{newsEntry.SourceId ?? newsEntry.OwnerId}_{newsEntry.Id}"),
+                            AuthorUri = new Uri($"{baseUrl}/id{newsEntry.FromId}"),
                             Date = DateTimeOffset.FromUnixTimeSeconds(newsEntry.Date).LocalDateTime,
                             Tracks = ProcessTracks(audioAttachments),
                             Author = new PostAuthor
@@ -255,12 +450,15 @@ namespace Meridian.Services.VK
                             }
                         }
 
+                        var baseUrl = OpenVkUrlHelper.NormalizeInstanceUrl(AppState.InstanceUrl);
+                        authorPhoto = OpenVkUrlHelper.ResolveAbsoluteUrl(_openVkApi, authorPhoto);
+
                         var post = new AudioPost
                         {
                             Id = newsEntry.Id.ToString(),
                             Text = newsEntry.Text,
-                            PostUri = new Uri($"{AppState.InstanceUrl ?? "https://openvk.org"}/wall{newsEntry.OwnerId}_{newsEntry.Id}"),
-                            AuthorUri = new Uri($"{AppState.InstanceUrl ?? "https://openvk.org"}/id{newsEntry.FromId}"),
+                            PostUri = new Uri($"{baseUrl}/wall{newsEntry.OwnerId}_{newsEntry.Id}"),
+                            AuthorUri = new Uri($"{baseUrl}/id{newsEntry.FromId}"),
                             Date = DateTimeOffset.FromUnixTimeSeconds(newsEntry.Date).LocalDateTime,
                             Tracks = ProcessTracks(audioAttachments),
                             Author = new PostAuthor
@@ -506,8 +704,55 @@ namespace Meridian.Services.VK
 
         public async Task<List<CatalogBlock>> GetPersonalRecommendations()
         {
-            await Task.CompletedTask;
-            return new List<CatalogBlock>();
+            var blocks = new List<CatalogBlock>();
+
+            try
+            {
+                var recentTask = GetTracks(count: 30);
+                var playlistsTask = GetPlaylists(count: 20);
+                var popularTask = GetPopularTracks(count: 30);
+
+                await Task.WhenAll(recentTask, playlistsTask, popularTask);
+
+                if (recentTask.Result?.Count > 0)
+                {
+                    blocks.Add(new CatalogBlock
+                    {
+                        Id = "recent",
+                        Title = Resources.GetStringByKey("PageHeader_MyMusic"),
+                        Source = "recoms_recent_audios",
+                        Tracks = recentTask.Result
+                    });
+                }
+
+                if (playlistsTask.Result.Playlists?.Count > 0)
+                {
+                    blocks.Add(new CatalogBlock
+                    {
+                        Id = "playlists",
+                        Title = Resources.GetStringByKey("PageHeader_Playlists"),
+                        Source = "recoms_playlists",
+                        Playlists = playlistsTask.Result.Playlists
+                    });
+                }
+
+                if (popularTask.Result?.Count > 0)
+                {
+                    blocks.Add(new CatalogBlock
+                    {
+                        Id = "popular",
+                        Title = Resources.GetStringByKey("PageHeader_Popular"),
+                        Source = "recoms_top_audios_global",
+                        Tracks = popularTask.Result
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "VkTracksService.GetPersonalRecommendations failed");
+            }
+
+            return blocks;
         }
 
         private List<IAudio> ProcessTracks(List<OpenVkNetApi.Models.Audio.Audio> tracks)

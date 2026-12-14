@@ -82,6 +82,9 @@
                     <TextBlock Text="{Binding Title, Converter={StaticResource StringToUpperConverter}}" FontSize="16" TextTrimming="CharacterEllipsis" TextWrapping="WrapWholeWords" MaxLines="2" FontWeight="Bold"/>
                     <TextBlock Text="{Binding Artist.Name}" FontSize="14" Opacity="0.6" FontWeight="Normal"/>
                     <TextBlock Text="{Binding TracksCount, Converter={StaticResource TracksUnitsStringConverter}}" FontSize="14" Opacity="0.6" FontWeight="Normal"/>
+                    <Button Style="{StaticResource CommonButtonStyle}" Content="{Binding [Toolbar_Download], Source={StaticResource Resources}}"
+                            Command="{Binding DataContext.DownloadAlbumCommand, ElementName=rootElement}"
+                            Margin="0,8,0,0" Padding="12,3" MinHeight="0" FontSize="13" HorizontalAlignment="Left"/>
                 </StackPanel>
             </RelativePanel>
 

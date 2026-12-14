@@ -11,6 +11,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -36,6 +37,8 @@ namespace Meridian.ViewModel.VK
         protected ObservableCollection<ToolbarItem> _toolbarItems = new ObservableCollection<ToolbarItem>();
 
         protected ObservableCollection<IAudio> _selectedTracks = new ObservableCollection<IAudio>();
+
+        protected CancellationTokenSource _tracksCts;
 
         #region Commands
 
@@ -73,6 +76,16 @@ namespace Meridian.ViewModel.VK
         /// Play all tracks (from posts) command
         /// </summary>
         public DelegateCommand PlayAllCommand { get; protected set; }
+
+        /// <summary>
+        /// Download current track list command
+        /// </summary>
+        public DelegateCommand DownloadTracksCommand { get; protected set; }
+
+        /// <summary>
+        /// Download selected tracks command
+        /// </summary>
+        public DelegateCommand DownloadSelectedTracksCommand { get; protected set; }
 
         #endregion
 
@@ -171,6 +184,41 @@ namespace Meridian.ViewModel.VK
             await Load();
         }
 
+        public override void OnNavigatingFrom(Jupiter.Services.Navigation.NavigatingEventArgs e)
+        {
+            CancelTracksLoading();
+            base.OnNavigatingFrom(e);
+        }
+
+        protected CancellationToken ResetTracksCancellationToken()
+        {
+            CancelTracksLoading();
+            _tracksCts = new CancellationTokenSource();
+            return _tracksCts.Token;
+        }
+
+        protected void CancelTracksLoading()
+        {
+            if (_tracksCts != null)
+            {
+                _tracksCts.Cancel();
+                _tracksCts.Dispose();
+                _tracksCts = null;
+            }
+        }
+
+        protected void AppendTracksPage(IEnumerable<IAudio> page)
+        {
+            if (Tracks == null || page == null)
+                return;
+
+            foreach (var track in page)
+                Tracks.Add(track);
+
+            if (_selectedSortType != TracksSortType.DateAdded)
+                ApplySort();
+        }
+
         public void TracksListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             var listView = (ListView)sender;
@@ -227,6 +275,30 @@ namespace Meridian.ViewModel.VK
                 playlist.Shuffle();
                 AudioService.Instance.PlayAudio(playlist.First(), playlist);
             });
+
+            DownloadTracksCommand = new DelegateCommand(async () =>
+            {
+                if (Tracks == null || Tracks.Count == 0)
+                    return;
+
+                await ViewModelLocator.Main.DownloadTracksAsync(Tracks.ToList(), GetDownloadFolderTitle());
+            });
+
+            DownloadSelectedTracksCommand = new DelegateCommand(async () =>
+            {
+                var tracklist = _selectedTracks.ToList();
+                IsTracksSelectionEnabled = false;
+
+                if (tracklist.Count == 0)
+                    return;
+
+                await ViewModelLocator.Main.DownloadTracksAsync(tracklist, GetDownloadFolderTitle());
+            });
+        }
+
+        protected virtual string GetDownloadFolderTitle()
+        {
+            return null;
         }
 
         protected virtual void ApplySort()
@@ -300,9 +372,16 @@ namespace Meridian.ViewModel.VK
                 Icon = new SymbolIcon(Symbol.Bullets)
             };
 
+            var downloadItem = new ToolbarButton()
+            {
+                Title = Resources.GetStringByKey("Toolbar_Download"),
+                Command = DownloadTracksCommand,
+                Icon = new SymbolIcon(Symbol.Download)
+            };
+
             sortItem.SelectedItem = sortItem.Items.First();
 
-            ToolbarItems = new ObservableCollection<ToolbarItem>(new[] { shuffleItem, (ToolbarItem)sortItem, selectionModeItem, refreshItem });
+            ToolbarItems = new ObservableCollection<ToolbarItem>(new[] { shuffleItem, (ToolbarItem)sortItem, selectionModeItem, downloadItem, refreshItem });
         }
 
         protected virtual void InitializePostsToolbarItems()
@@ -340,6 +419,13 @@ namespace Meridian.ViewModel.VK
                 Command = PlaySelectedTracksCommand
             };
 
+            var downloadItem = new ToolbarButton()
+            {
+                Title = Resources.GetStringByKey("Toolbar_DownloadSelected"),
+                Icon = new SymbolIcon(Symbol.Download),
+                Command = DownloadSelectedTracksCommand
+            };
+
             var cancelItem = new ToolbarButton()
             {
                 Title = Resources.GetStringByKey("Toolbar_Cancel"),
@@ -347,7 +433,7 @@ namespace Meridian.ViewModel.VK
                 Command = SwitchSelectionModeCommand
             };
 
-            ToolbarItems = new ObservableCollection<ToolbarItem>(new[] { playItem, cancelItem });
+            ToolbarItems = new ObservableCollection<ToolbarItem>(new[] { playItem, downloadItem, cancelItem });
         }
 
         protected virtual async Task Load(bool force = false)

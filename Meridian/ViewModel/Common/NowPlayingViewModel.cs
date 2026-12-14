@@ -72,9 +72,21 @@ namespace Meridian.ViewModel.Common
                 Icon = new SymbolIcon(Symbol.Bullets)
             };
 
+            var downloadItem = new ToolbarButton()
+            {
+                Title = Resources.GetStringByKey("Toolbar_Download"),
+                Command = DownloadTracksCommand,
+                Icon = new SymbolIcon(Symbol.Download)
+            };
+
             sortItem.SelectedItem = sortItem.Items.First();
 
-            ToolbarItems = new ObservableCollection<ToolbarItem>(new[] { shuffleItem, clearItem, (ToolbarItem)sortItem, selectionModeItem });
+            ToolbarItems = new ObservableCollection<ToolbarItem>(new[] { shuffleItem, clearItem, (ToolbarItem)sortItem, selectionModeItem, downloadItem });
+        }
+
+        protected override string GetDownloadFolderTitle()
+        {
+            return Resources.GetStringByKey("PageHeader_NowPlaying");
         }
     }
 }

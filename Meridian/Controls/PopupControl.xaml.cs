@@ -9,11 +9,6 @@ using Windows.UI.Xaml.Media.Animation;
 
 namespace Meridian.Controls
 {
-    public interface IPopupContent
-    {
-        event EventHandler<object> CloseRequested;
-    }
-
     public partial class PopupControl : UserControl
     {
         protected NavigationService _navigationService;

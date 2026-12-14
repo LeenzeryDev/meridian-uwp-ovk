@@ -4,6 +4,7 @@ using Meridian.Controls;
 using Meridian.Interfaces;
 using Meridian.Model;
 using Meridian.Services;
+using Meridian.Services.Discovery;
 using Meridian.Services.VK;
 using Meridian.Utils.Messaging;
 using Meridian.View;
@@ -11,6 +12,8 @@ using Meridian.View.VK;
 using Meridian.View.Settings;
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using OpenVkNetApi.Models.Users;
 using User = OpenVkNetApi.Models.Users.User;
 using Windows.ApplicationModel.DataTransfer;
@@ -22,6 +25,8 @@ namespace Meridian.ViewModel
     public class MainViewModel : ViewModelBase
     {
         private VkTracksService _tracksService;
+        private DownloadService _downloadService;
+        private MusicResolveService _resolveService;
         private User _currentUser;
 
         #region Commands
@@ -123,7 +128,37 @@ namespace Meridian.ViewModel
         /// </summary>
         public DelegateCommand<AudioVk> AddTrackToPlaylistCommand { get; private set; }
 
+        /// <summary>
+        /// Download single track command
+        /// </summary>
+        public DelegateCommand<IAudio> DownloadTrackCommand { get; private set; }
+
+        /// <summary>
+        /// Download playlist/album command
+        /// </summary>
+        public DelegateCommand<PlaylistVk> DownloadPlaylistCommand { get; private set; }
+
+        /// <summary>
+        /// Download all my songs command
+        /// </summary>
+        public DelegateCommand DownloadAllMyTracksCommand { get; private set; }
+
+        /// <summary>
+        /// Cancel active download command
+        /// </summary>
+        public DelegateCommand CancelDownloadCommand { get; private set; }
+
         #endregion
+
+        public bool IsDownloadBannerVisible => _downloadService?.IsBannerVisible ?? false;
+
+        public bool IsDownloading => _downloadService?.IsDownloading ?? false;
+
+        public bool IsDownloadIndeterminate => _downloadService?.IsIndeterminate ?? false;
+
+        public double DownloadProgress => _downloadService?.Progress ?? 0;
+
+        public string DownloadStatusText => _downloadService?.StatusText;
 
         /// <summary>
         /// Current user
@@ -143,8 +178,17 @@ namespace Meridian.ViewModel
         public MainViewModel()
         {
             _tracksService = Ioc.Resolve<VkTracksService>();
+            _downloadService = Ioc.Resolve<DownloadService>();
+            _resolveService = Ioc.Resolve<MusicResolveService>();
+
+            _downloadService.StateChanged += DownloadService_StateChanged;
 
             Messenger.Default.Register<MessageUserAuthChanged>(this, OnMessageUserAuthChanged);
+        }
+
+        public Task<bool> DownloadTracksAsync(IEnumerable<IAudio> tracks, string folderTitle = null)
+        {
+            return _downloadService.DownloadTracksAsync(tracks, folderTitle);
         }
 
         protected override void InitializeCommands()
@@ -231,8 +275,8 @@ namespace Meridian.ViewModel
             {
                 try
                 {
-                    var tracks = await _tracksService.GetTracks(long.Parse(playlist.OwnerId), long.Parse(playlist.Id), accessKey: playlist.AccessKey);
-                    if (tracks.Count > 0)
+                    var tracks = await _tracksService.GetAllTracksAsync(long.Parse(playlist.OwnerId), long.Parse(playlist.Id), accessKey: playlist.AccessKey);
+                    if (tracks != null && tracks.Count > 0)
                         AudioService.Instance.PlayAudio(tracks.First(), tracks);
                 }
                 catch (Exception ex)
@@ -272,6 +316,35 @@ namespace Meridian.ViewModel
                     Logger.Error(ex, "Unable to follow playlist");
                 }
             });
+
+            DownloadTrackCommand = new DelegateCommand<IAudio>(async track =>
+            {
+                await _downloadService.DownloadTrackAsync(track);
+            });
+
+            DownloadPlaylistCommand = new DelegateCommand<PlaylistVk>(async playlist =>
+            {
+                await _downloadService.DownloadPlaylistAsync(playlist);
+            });
+
+            DownloadAllMyTracksCommand = new DelegateCommand(async () =>
+            {
+                await _downloadService.DownloadAllMyTracksAsync();
+            });
+
+            CancelDownloadCommand = new DelegateCommand(() =>
+            {
+                _downloadService.Cancel();
+            });
+        }
+
+        private void DownloadService_StateChanged(object sender, EventArgs e)
+        {
+            RaisePropertyChanged(nameof(IsDownloadBannerVisible));
+            RaisePropertyChanged(nameof(IsDownloading));
+            RaisePropertyChanged(nameof(IsDownloadIndeterminate));
+            RaisePropertyChanged(nameof(DownloadProgress));
+            RaisePropertyChanged(nameof(DownloadStatusText));
         }
 
         private async void LoadCurrentUser()
@@ -298,11 +371,12 @@ namespace Meridian.ViewModel
 
                 if (track.Id == null || track.OwnerId == null)
                 {
-                    //TODO resolve
-                    throw new NotImplementedException();
-                    //var resolvedTrack = await ServiceLocator.MusicResolverService.ResolveTrack(audio.Title, audio.Artist, audio.Duration);
-                    //audio.Id = resolvedTrack.Id;
-                    //audio.OwnerId = resolvedTrack.OwnerId;
+                    var resolvedTrack = await _resolveService.ResolveTrack(track.Title, track.Artist, track.Duration, CancellationToken.None);
+                    if (resolvedTrack == null)
+                        return;
+
+                    track.Id = resolvedTrack.Id;
+                    track.OwnerId = resolvedTrack.OwnerId;
                 }
 
                 var result = await _tracksService.AddTrack(track); //ServiceLocator.VkDataService.AddAudio(audio);

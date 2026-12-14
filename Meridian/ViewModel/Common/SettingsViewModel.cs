@@ -182,9 +182,9 @@ namespace Meridian.ViewModel.Common
             get { return AppInfoHelper.GetAppVersionString(); }
         }
 
-        public string ExpirationDate
+        public string InstanceUrl
         {
-            get { return TimeBombHelper.ExpireDate.ToString("d"); }
+            get { return OpenVkUrlHelper.NormalizeInstanceUrl(AppState.InstanceUrl); }
         }
 
         public LastFmAuthResult LastFmSession

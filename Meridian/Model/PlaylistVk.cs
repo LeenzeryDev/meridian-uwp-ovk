@@ -1,5 +1,8 @@
+using GalaSoft.MvvmLight.Ioc;
 using Jupiter.Mvvm;
 using Meridian.Interfaces;
+using Meridian.Utils.Helpers;
+using OpenVkNetApi;
 using OpenVkNetApi.Models.Audio;
 
 namespace Meridian.Model
@@ -47,7 +50,12 @@ namespace Meridian.Model
             Description = album.Description;
             TracksCount = album.Size;
             IsEditable = album.Editable;
-            Image = album.Thumb?.Photo300 ?? album.Thumb?.Photo135 ?? album.CoverUrl;
+
+            var api = SimpleIoc.Default.IsRegistered<OpenVkApi>()
+                ? SimpleIoc.Default.GetInstance<OpenVkApi>()
+                : null;
+            var rawCover = album.Thumb?.Photo600 ?? album.Thumb?.Photo300 ?? album.Thumb?.Photo135 ?? album.CoverUrl;
+            Image = OpenVkUrlHelper.ResolveAbsoluteUrl(api, rawCover);
             if (string.IsNullOrWhiteSpace(Image))
                 Image = "ms-appx:///Resources/Images/Player/DefaultCover-Light.png";
         }
