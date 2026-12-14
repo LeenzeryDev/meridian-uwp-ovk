@@ -130,6 +130,39 @@
                     </StackPanel>
                 </Grid>
 
+                <!-- Updates -->
+                <TextBlock Text="{Binding [Update_SectionTitle], Source={StaticResource Resources}}" Style="{StaticResource HeaderTextBlockStyle}"
+                           Margin="0,40,0,0"/>
+
+                <StackPanel Margin="0,10,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="{Binding [Update_CheckButton], Source={StaticResource Resources}}"
+                                Command="{Binding CheckForUpdatesCommand}"
+                                IsEnabled="{Binding IsUpdateBusy, Converter={StaticResource InvertBooleanConverter}}"
+                                FontSize="14" Padding="12,5" MinHeight="0"
+                                Style="{StaticResource CommonButtonStyle}"/>
+                        <Button Content="{Binding [Update_InstallButton], Source={StaticResource Resources}}"
+                                Command="{Binding InstallUpdateCommand}"
+                                Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVisibilityConverter}}"
+                                IsEnabled="{Binding IsDownloadingUpdate, Converter={StaticResource InvertBooleanConverter}}"
+                                Margin="10,0,0,0" FontSize="14" Padding="12,5" MinHeight="0"
+                                Style="{StaticResource HighlightButtonStyle}"/>
+                        <Button Content="{Binding [Update_GitHubButton], Source={StaticResource Resources}}"
+                                Command="{Binding OpenReleasesPageCommand}"
+                                Margin="10,0,0,0" FontSize="14" Padding="12,5" MinHeight="0"
+                                Style="{StaticResource CommonButtonStyle}"/>
+                    </StackPanel>
+
+                    <ProgressBar Margin="0,10,0,0" MaxWidth="320" HorizontalAlignment="Left" Minimum="0" Maximum="100"
+                                 Value="{Binding UpdateDownloadProgress}"
+                                 IsIndeterminate="{Binding IsCheckingUpdates}"
+                                 Visibility="{Binding IsUpdateBusy, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+                    <TextBlock Text="{Binding UpdateStatusMessage}" FontSize="13" Opacity="0.7" Margin="0,8,0,0"
+                               TextWrapping="Wrap"
+                               Visibility="{Binding UpdateStatusMessage, Converter={StaticResource IsEmptyToVisibilityConverter}}"/>
+                </StackPanel>
+
                 <!-- About -->
                 <TextBlock Text="{Binding [Settings_AboutTitle], Source={StaticResource Resources}}" Style="{StaticResource HeaderTextBlockStyle}"
                            Margin="0,40,0,0"/>

@@ -67,7 +67,9 @@
 
     <StackPanel x:Name="RootPanel">
         <!-- Album art -->
-        <Grid x:Name="AlbumArtGrid" VerticalAlignment="Top" Margin="0,5,0,0">
+        <Grid x:Name="AlbumArtGrid" VerticalAlignment="Top" Margin="0,5,0,0"
+              PointerEntered="AlbumArtGrid_PointerEntered"
+              PointerExited="AlbumArtGrid_PointerExited">
             <controls:DropShadowPanel x:Name="AlbumCoverShadow" ShadowOpacity="0.2" OffsetY="5" BlurRadius="20" Opacity="0.2">
                 <Border Background="Transparent" CornerRadius="0"/>
             </controls:DropShadowPanel>
@@ -76,10 +78,26 @@
                     <ScaleTransform ScaleX="0.95" ScaleY="0.95"/>
                 </appControls:AlbumCoverControl.RenderTransform>
             </appControls:AlbumCoverControl>
+            <Button x:Name="CompactOverlayButton"
+                    Command="{Binding ToggleCompactOverlayCommand}"
+                    Visibility="{Binding IsCompactOverlaySupported, Converter={StaticResource BoolToVisibilityConverter}}"
+                    Opacity="0"
+                    Content="&#xE8A7;"
+                    FontFamily="Segoe MDL2 Assets"
+                    FontSize="12"
+                    Width="28" Height="28"
+                    Padding="0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,6,6,0"
+                    Background="#99000000"
+                    Foreground="White"
+                    Style="{StaticResource SimpleButtonStyle}"
+                    ToolTipService.ToolTip="{Binding [Player_CompactOverlay], Source={StaticResource Resources}}"/>
         </Grid>
 
         <!-- Current audio artist & title -->
-        <StackPanel DataContext="{Binding CurrentAudio}" HorizontalAlignment="Stretch" Margin="20,15,20,0"
+        <StackPanel x:Name="TrackInfoPanel" DataContext="{Binding CurrentAudio}" HorizontalAlignment="Stretch" Margin="20,15,20,0"
                     Visibility="{Binding Converter={StaticResource IsEmptyToVisibilityConverter}, FallbackValue=Collapsed}">
             <interactivity:Interaction.Behaviors>
                 <interactivity:BehaviorCollection>

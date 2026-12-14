@@ -11,7 +11,10 @@
     xmlns:interfaces="using:Meridian.Interfaces"
     xmlns:vm="using:Meridian.ViewModel.Common"
     mc:Ignorable="d"
-    x:Name="rootElement">
+    x:Name="rootElement"
+    Loaded="NowPlayingView_Loaded"
+    Unloaded="NowPlayingView_Unloaded"
+    SizeChanged="NowPlayingView_SizeChanged">
 
     <Page.DataContext>
         <vm:NowPlayingViewModel />
@@ -25,86 +28,372 @@
                         <AdaptiveTrigger MinWindowWidth="0" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="Toolbar.Visibility" Value="Collapsed" />
-                        <Setter Target="SearchBox.Visibility" Value="Collapsed" />
-                        <Setter Target="PlayerGrid.Visibility" Value="Visible" />
+                        <Setter Target="MobileNowPlayingRoot.Visibility" Value="Visible" />
+                        <Setter Target="DesktopNowPlayingRoot.Visibility" Value="Collapsed" />
                     </VisualState.Setters>
                 </VisualState>
-                <VisualState x:Name="CompactWideState">
+                <VisualState x:Name="DesktopState">
                     <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="500" />
+                        <AdaptiveTrigger MinWindowWidth="600" />
                     </VisualState.StateTriggers>
                     <VisualState.Setters>
-                        <Setter Target="Toolbar.Visibility" Value="Collapsed" />
-                        <Setter Target="SearchBox.Visibility" Value="Collapsed" />
-                        <Setter Target="PlayerWideGrid.Visibility" Value="Visible" />
-                    </VisualState.Setters>
-                </VisualState>
-                <VisualState x:Name="NormalState">
-                    <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="600"/>
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="SearchBox.Visibility" Value="Visible" />
-                        <Setter Target="Toolbar.Visibility" Value="Visible" />
+                        <Setter Target="MobileNowPlayingRoot.Visibility" Value="Collapsed" />
+                        <Setter Target="DesktopNowPlayingRoot.Visibility" Value="Visible" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
 
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition />
-        </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition />
-        </Grid.ColumnDefinitions>
+        <!-- =================================================================== -->
+        <!-- MOBILE / NARROW MODE: Full-screen Player + Swipeable Queue & Lyrics -->
+        <!-- =================================================================== -->
+        <Grid x:Name="MobileNowPlayingRoot" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-        <RelativePanel x:Name="HeaderPanel" Grid.ColumnSpan="2">
-            <view:PageHeaderControl x:Name="PageHeader" Title="{Binding [PageHeader_NowPlaying], Source={StaticResource Resources}}" />
+            <!-- Metro Pivot Tabs aligned next to Shell hamburger MenuButton -->
+            <ListView x:Name="MobileTabsView"
+                      Grid.Row="0"
+                      ItemContainerStyle="{StaticResource TabsListViewItemStyle}"
+                      SelectedIndex="{Binding MobileTabIndex, Mode=TwoWay}"
+                      Margin="46,16,12,0">
+                <ListView.ItemContainerTransitions>
+                    <TransitionCollection />
+                </ListView.ItemContainerTransitions>
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsStackPanel Orientation="Horizontal"/>
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
+                <ListViewItem Content="{Binding [NowPlaying_TabPlayer], Source={StaticResource Resources}}"/>
+                <ListViewItem Content="{Binding [NowPlaying_TabQueue], Source={StaticResource Resources}}"/>
+                <ListViewItem Content="{Binding [NowPlaying_TabLyrics], Source={StaticResource Resources}}"/>
+            </ListView>
 
-            <!-- Toolbar -->
-            <appControls:ToolbarControl x:Name="Toolbar" RelativePanel.Below="PageHeader" RelativePanel.AlignLeftWith="PageHeader" RelativePanel.AlignRightWithPanel="True"
-                                        Items="{Binding ToolbarItems}" Margin="15,0,10,0" IsEnabled="{Binding IsToolbarEnabled}"/>
+            <!-- 3-screen swipeable Pivot: Player | Queue | Lyrics -->
+            <Pivot x:Name="MobilePivot"
+                   Grid.Row="1"
+                   Style="{StaticResource CommonPivotStyle}"
+                   SelectedIndex="{Binding SelectedIndex, ElementName=MobileTabsView, Mode=TwoWay}">
+                <!-- Screen 0: Full-screen Mobile Player -->
+                <PivotItem>
+                    <view:FullPlayerControl x:Name="MobileFullPlayer"
+                                            DataContext="{Binding Player, Source={StaticResource Locator}}"
+                                            QueueRequested="MobileFullPlayer_QueueRequested"
+                                            LyricsRequested="MobileFullPlayer_LyricsRequested"/>
+                </PivotItem>
 
-            <appControls:SearchBox x:Name="SearchBox" x:Uid="SearchBox" SearchCommand="{Binding Main.SearchCommand, Source={StaticResource Locator}}"
-                     RelativePanel.AlignRightWithPanel="True" RelativePanel.AlignBottomWithPanel="True"/>
-        </RelativePanel>
+                <!-- Screen 1: Full-screen Queue -->
+                <PivotItem>
+                    <ListView Margin="0,4,0,0"
+                              ItemsSource="{Binding TracksCollection.View}"
+                              Style="{StaticResource TracksListViewStyle}"
+                              CanReorderItems="True" AllowDrop="True" CanDragItems="True"
+                              SelectionMode="{Binding IsTracksSelectionEnabled, Mode=TwoWay, Converter={StaticResource BoolToSelectionModeConverter}}"
+                              SelectionChanged="{x:Bind ViewModel.TracksListView_SelectionChanged}">
+                        <interactivity:Interaction.Behaviors>
+                            <behaviors:TracksListBehavior />
+                        </interactivity:Interaction.Behaviors>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="interfaces:IAudio">
+                                <view:TrackControl Track="{Binding}" Context="NowPlaying"
+                                                   IsEnabled="{Binding DataContext.IsTracksSelectionEnabled, ElementName=rootElement, Converter={StaticResource InvertBooleanConverter}}"
+                                                   Command="{Binding DataContext.PlayTrackCommand, ElementName=rootElement}"
+                                                   CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                        <ListView.GroupStyle>
+                            <GroupStyle HeaderContainerStyle="{StaticResource TracksListGroupHeaderItemStyle}"
+                                        HidesIfEmpty="True" HeaderTemplate="{StaticResource TracksListGroupHeaderTemplate}"/>
+                        </ListView.GroupStyle>
+                    </ListView>
+                </PivotItem>
 
-        <!-- Wide window player -->
-        <Grid x:Name="PlayerWideGrid" x:DeferLoadStrategy="Lazy" Visibility="Collapsed" Grid.Row="1">
-            <view:PlayerControl DataContext="{Binding Player, Source={StaticResource Locator}}"
-                                Margin="12,0,5,0" Width="170"/>
+                <!-- Screen 2: Full-screen Synced Lyrics (Karaoke) -->
+                <PivotItem>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <ProgressRing IsActive="{Binding IsLyricsLoading}"
+                                      Visibility="{Binding IsLyricsLoading, Converter={StaticResource BoolToVisibilityConverter}}"
+                                      Width="36" Height="36" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+
+                        <ScrollViewer x:Name="MobileLyricsScrollViewer"
+                                      Visibility="{Binding IsSyncedLyrics, Converter={StaticResource BoolToVisibilityConverter}}"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollMode="Disabled"
+                                      DirectManipulationStarted="LyricsScrollViewer_OnUserScroll"
+                                      PointerWheelChanged="LyricsScrollViewer_OnUserScroll">
+                            <ItemsControl x:Name="MobileSyncedLyricsItemsControl"
+                                          ItemsSource="{Binding SyncedLyrics}"
+                                          Margin="18,16,18,120"
+                                          HorizontalAlignment="Stretch">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource SimpleButtonStyle}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="0,9,32,9"
+                                                Command="{Binding DataContext.SeekToLyricCommand, ElementName=rootElement}"
+                                                CommandParameter="{Binding}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="4"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Rectangle x:Name="LyricBar" Width="3" VerticalAlignment="Stretch" Margin="0,3,0,3"
+                                                           Fill="{ThemeResource SystemControlForegroundAccentBrush}"
+                                                           Opacity="{Binding ActiveBarOpacity}"/>
+                                                <TextBlock x:Name="LyricText" Grid.Column="1" Margin="14,0,0,0"
+                                                           Text="{Binding Text}"
+                                                           TextWrapping="Wrap"
+                                                           FontSize="{Binding LineFontSize}"
+                                                           FontWeight="{Binding IsActive, Converter={StaticResource LyricActiveFontWeightConverter}}"
+                                                           Foreground="{Binding IsActive, Converter={StaticResource LyricActiveForegroundConverter}}"
+                                                           Opacity="{Binding LineOpacity}"/>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <ScrollViewer x:Name="MobilePlainLyricsScrollViewer"
+                                      Visibility="{Binding IsPlainLyrics, Converter={StaticResource BoolToVisibilityConverter}}"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollMode="Disabled"
+                                      Padding="20,16,20,24">
+                            <TextBlock Text="{Binding PlainLyrics}"
+                                       TextWrapping="Wrap"
+                                       IsTextSelectionEnabled="True"
+                                       FontSize="16"
+                                       LineHeight="26"/>
+                        </ScrollViewer>
+
+                        <TextBlock x:Name="MobileEmptyLyricsText"
+                                   Text="{Binding LyricsStatusText}"
+                                   Visibility="{Binding IsLyricsEmpty, Converter={StaticResource BoolToVisibilityConverter}}"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center"
+                                   FontSize="18" FontWeight="Light" Opacity="0.55"
+                                   TextAlignment="Center" Margin="20"/>
+
+                        <Grid Grid.Row="1" Margin="18,4,16,8">
+                            <TextBlock Text="{Binding LyricsSourceText}" FontSize="11" Opacity="0.5" VerticalAlignment="Center"/>
+                            <Button Content="{Binding [Toolbar_Refresh], Source={StaticResource Resources}}"
+                                    Command="{Binding RefreshLyricsCommand}"
+                                    Style="{StaticResource SimpleButtonStyle}"
+                                    FontSize="12" Padding="8,2" HorizontalAlignment="Right" Opacity="0.7"
+                                    Foreground="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                        </Grid>
+                    </Grid>
+                </PivotItem>
+            </Pivot>
+
+            <!-- Compact bottom playback bar shown while swiped to Queue or Lyrics -->
+            <Grid x:Name="MobileMiniBar"
+                  Grid.Row="2"
+                  Height="52"
+                  Visibility="{Binding IsMobileMiniBarVisible, Converter={StaticResource BoolToVisibilityConverter}}"
+                  DataContext="{Binding Player, Source={StaticResource Locator}}">
+                <appControls:BackDrop UseHostBackDrop="False" BlurAmount="10"/>
+                <Rectangle Fill="{ThemeResource ApplicationPageBackgroundThemeBrush}" Opacity="0.82"/>
+                <ProgressBar VerticalAlignment="Top" Height="2" Minimum="0"
+                             Maximum="{Binding DurationSeconds}"
+                             Value="{Binding PositionSeconds}"
+                             Background="Transparent"/>
+                <Grid Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <appControls:AlbumCoverControl Grid.Column="0" Source="{Binding TrackImage}" Width="36" Height="36" Margin="10,0,6,0" VerticalAlignment="Center"/>
+
+                    <Button Grid.Column="1" Style="{StaticResource SimpleButtonStyle}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Margin="4,4,4,4"
+                            Command="{Binding DataContext.ShowMobilePlayerCommand, ElementName=rootElement}">
+                        <StackPanel VerticalAlignment="Center" DataContext="{Binding CurrentAudio}">
+                            <TextBlock Text="{Binding Title, Converter={StaticResource StringToUpperConverter}}"
+                                       FontWeight="Bold" FontSize="12" TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                            <TextBlock Text="{Binding Artist}" FontWeight="SemiLight" FontSize="12" Opacity="0.75"
+                                       TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                        </StackPanel>
+                    </Button>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,8,0">
+                        <ToggleButton Content="Play" Command="{Binding PlayPauseCommand}" IsChecked="{Binding IsPlaying, Mode=TwoWay}"
+                                      Style="{StaticResource PlayPauseButtonStyle}" Width="34" Height="34" Margin="4,0"/>
+                        <Button Content="Next" Command="{Binding SwitchNextCommand}" Style="{StaticResource NextButtonStyle}" Width="28"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
         </Grid>
 
-        <!-- Tracks -->
-        <ListView Grid.Column="1" Grid.Row="1" Margin="0,5,0,0" ItemsSource="{Binding TracksCollection.View}" Style="{StaticResource TracksListViewStyle}"
-                  CanReorderItems="True" AllowDrop="True" CanDragItems="True"
-                  SelectionMode="{Binding IsTracksSelectionEnabled, Mode=TwoWay, Converter={StaticResource BoolToSelectionModeConverter}}"
-                  SelectionChanged="{x:Bind ViewModel.TracksListView_SelectionChanged}">
-            <ListView.Header>
-                <!-- Mobile player -->
-                <Grid x:Name="PlayerGrid" x:DeferLoadStrategy="Lazy" Visibility="Collapsed">
-                    <view:PlayerControl DataContext="{Binding Player, Source={StaticResource Locator}}"
-                                Margin="43,0,43,0"/>
-                </Grid>
-            </ListView.Header>
-            <interactivity:Interaction.Behaviors>
-                <behaviors:TracksListBehavior />
-            </interactivity:Interaction.Behaviors>
-            <ListView.ItemTemplate>
-                <DataTemplate x:DataType="interfaces:IAudio">
-                    <view:TrackControl Track="{Binding}" Context="NowPlaying" IsEnabled="{Binding DataContext.IsTracksSelectionEnabled, ElementName=rootElement, Converter={StaticResource InvertBooleanConverter}}"
-                                       Command="{Binding DataContext.PlayTrackCommand, ElementName=rootElement}"
-                                       CommandParameter="{Binding}"/>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-            <ListView.GroupStyle>
-                <GroupStyle HeaderContainerStyle="{StaticResource TracksListGroupHeaderItemStyle}"
-                            HidesIfEmpty="True" HeaderTemplate="{StaticResource TracksListGroupHeaderTemplate}">
-                </GroupStyle>
-            </ListView.GroupStyle>
-        </ListView>
+        <!-- =================================================================== -->
+        <!-- DESKTOP MODE (Width >= 600): Sidebar Player + Queue & Lyrics Tabs   -->
+        <!-- =================================================================== -->
+        <Grid x:Name="DesktopNowPlayingRoot">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <RelativePanel x:Name="HeaderPanel">
+                <view:PageHeaderControl x:Name="PageHeader" Title="{Binding [PageHeader_NowPlaying], Source={StaticResource Resources}}" />
+
+                <ListView x:Name="TabsView" ItemContainerStyle="{StaticResource TabsListViewItemStyle}"
+                          SelectedIndex="{Binding TabIndex, Mode=TwoWay}"
+                          RelativePanel.AlignBottomWith="PageHeader" Margin="20,0,0,1"
+                          RelativePanel.RightOf="PageHeader" RelativePanel.AlignRightWithPanel="True">
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection />
+                    </ListView.ItemContainerTransitions>
+                    <ListView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsStackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ListView.ItemsPanel>
+                    <ListViewItem Content="{Binding [NowPlaying_TabQueue], Source={StaticResource Resources}}"/>
+                    <ListViewItem Content="{Binding [NowPlaying_TabLyrics], Source={StaticResource Resources}}"/>
+                </ListView>
+
+                <!-- Toolbar -->
+                <appControls:ToolbarControl x:Name="Toolbar" RelativePanel.Below="TabsView" RelativePanel.AlignLeftWith="PageHeader" RelativePanel.AlignRightWithPanel="True"
+                                            Items="{Binding ToolbarItems}" Margin="15,0,10,0" IsEnabled="{Binding IsToolbarEnabled}"/>
+
+                <appControls:SearchBox x:Name="SearchBox" x:Uid="SearchBox" SearchCommand="{Binding Main.SearchCommand, Source={StaticResource Locator}}"
+                                       RelativePanel.AlignRightWithPanel="True" RelativePanel.AlignBottomWithPanel="True"/>
+            </RelativePanel>
+
+            <!-- Queue & Synced Lyrics Pivot -->
+            <Pivot Grid.Row="1" Style="{StaticResource CommonPivotStyle}"
+                   SelectedIndex="{Binding SelectedIndex, ElementName=TabsView, Mode=TwoWay}">
+                <!-- Tab 0: Queue -->
+                <PivotItem>
+                    <ListView Margin="0,5,0,0" ItemsSource="{Binding TracksCollection.View}" Style="{StaticResource TracksListViewStyle}"
+                              CanReorderItems="True" AllowDrop="True" CanDragItems="True"
+                              SelectionMode="{Binding IsTracksSelectionEnabled, Mode=TwoWay, Converter={StaticResource BoolToSelectionModeConverter}}"
+                              SelectionChanged="{x:Bind ViewModel.TracksListView_SelectionChanged}">
+                        <interactivity:Interaction.Behaviors>
+                            <behaviors:TracksListBehavior />
+                        </interactivity:Interaction.Behaviors>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="interfaces:IAudio">
+                                <view:TrackControl Track="{Binding}" Context="NowPlaying" IsEnabled="{Binding DataContext.IsTracksSelectionEnabled, ElementName=rootElement, Converter={StaticResource InvertBooleanConverter}}"
+                                                   Command="{Binding DataContext.PlayTrackCommand, ElementName=rootElement}"
+                                                   CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                        <ListView.GroupStyle>
+                            <GroupStyle HeaderContainerStyle="{StaticResource TracksListGroupHeaderItemStyle}"
+                                        HidesIfEmpty="True" HeaderTemplate="{StaticResource TracksListGroupHeaderTemplate}">
+                            </GroupStyle>
+                        </ListView.GroupStyle>
+                    </ListView>
+                </PivotItem>
+
+                <!-- Tab 1: Synced Lyrics (Fluent / Metro Karaoke) -->
+                <PivotItem>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Loading -->
+                        <ProgressRing IsActive="{Binding IsLyricsLoading}"
+                                      Visibility="{Binding IsLyricsLoading, Converter={StaticResource BoolToVisibilityConverter}}"
+                                      Width="36" Height="36" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+
+                        <!-- Synced karaoke list -->
+                        <ScrollViewer x:Name="LyricsScrollViewer"
+                                      Visibility="{Binding IsSyncedLyrics, Converter={StaticResource BoolToVisibilityConverter}}"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollMode="Disabled"
+                                      DirectManipulationStarted="LyricsScrollViewer_OnUserScroll"
+                                      PointerWheelChanged="LyricsScrollViewer_OnUserScroll">
+                            <ItemsControl x:Name="SyncedLyricsItemsControl"
+                                          ItemsSource="{Binding SyncedLyrics}"
+                                          Margin="18,16,18,120"
+                                          MaxWidth="720"
+                                          HorizontalAlignment="Left">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource SimpleButtonStyle}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="0,8,32,8"
+                                                Command="{Binding DataContext.SeekToLyricCommand, ElementName=rootElement}"
+                                                CommandParameter="{Binding}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="4"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Rectangle x:Name="LyricBar" Width="3" VerticalAlignment="Stretch" Margin="0,3,0,3"
+                                                           Fill="{ThemeResource SystemControlForegroundAccentBrush}"
+                                                           Opacity="{Binding ActiveBarOpacity}"/>
+                                                <TextBlock x:Name="LyricText" Grid.Column="1" Margin="14,0,0,0"
+                                                           Text="{Binding Text}"
+                                                           TextWrapping="Wrap"
+                                                           FontSize="{Binding LineFontSize}"
+                                                           FontWeight="{Binding IsActive, Converter={StaticResource LyricActiveFontWeightConverter}}"
+                                                           Foreground="{Binding IsActive, Converter={StaticResource LyricActiveForegroundConverter}}"
+                                                           Opacity="{Binding LineOpacity}"/>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <!-- Unsynced plain lyrics fallback -->
+                        <ScrollViewer x:Name="PlainLyricsScrollViewer" Visibility="{Binding IsPlainLyrics, Converter={StaticResource BoolToVisibilityConverter}}"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollMode="Disabled"
+                                      Padding="20,16,20,24">
+                            <TextBlock Text="{Binding PlainLyrics}"
+                                       TextWrapping="Wrap"
+                                       IsTextSelectionEnabled="True"
+                                       FontSize="16"
+                                       LineHeight="26"
+                                       MaxWidth="700"
+                                       HorizontalAlignment="Left"/>
+                        </ScrollViewer>
+
+                        <!-- Empty / Instrumental -->
+                        <TextBlock x:Name="EmptyLyricsText" Text="{Binding LyricsStatusText}"
+                                   Visibility="{Binding IsLyricsEmpty, Converter={StaticResource BoolToVisibilityConverter}}"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center"
+                                   FontSize="18" FontWeight="Light" Opacity="0.55"
+                                   TextAlignment="Center" Margin="20"/>
+
+                        <!-- Footer bar -->
+                        <Grid Grid.Row="1" Margin="20,6,18,10">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding LyricsSourceText}" FontSize="11" Opacity="0.5" VerticalAlignment="Center"/>
+                                <TextBlock Text="  ·  " FontSize="11" Opacity="0.35" VerticalAlignment="Center"
+                                           Visibility="{Binding IsSyncedLyrics, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                <TextBlock Text="{Binding [Lyrics_TapToSeek], Source={StaticResource Resources}}" FontSize="11" Opacity="0.5" VerticalAlignment="Center"
+                                           Visibility="{Binding IsSyncedLyrics, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                            </StackPanel>
+                            <Button Content="{Binding [Toolbar_Refresh], Source={StaticResource Resources}}"
+                                    Command="{Binding RefreshLyricsCommand}"
+                                    Style="{StaticResource SimpleButtonStyle}"
+                                    FontSize="12" Padding="8,2" HorizontalAlignment="Right" Opacity="0.7"
+                                    Foreground="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                        </Grid>
+                    </Grid>
+                </PivotItem>
+            </Pivot>
+        </Grid>
     </Grid>
 </Page>

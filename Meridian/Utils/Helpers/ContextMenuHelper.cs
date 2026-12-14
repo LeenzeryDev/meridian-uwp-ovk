@@ -44,9 +44,7 @@ namespace Meridian.Utils.Helpers
             }
 
             menu.Items?.Add(new MenuFlyoutItem() { Text = Resources.GetStringByKey("ContextMenu_Download"), Command = ViewModelLocator.Main.DownloadTrackCommand, CommandParameter = track });
-
-            if (track is AudioVk)
-                menu.Items?.Add(new MenuFlyoutItem() { Text = Resources.GetStringByKey("ContextMenu_Lyrics"), Command = ViewModelLocator.Main.ShowTrackLyricsCommand, CommandParameter = track, IsEnabled = ((AudioVk)track).LyricsId != 0 });
+            menu.Items?.Add(new MenuFlyoutItem() { Text = Resources.GetStringByKey("ContextMenu_Lyrics"), Command = ViewModelLocator.Main.ShowTrackLyricsCommand, CommandParameter = track });
 
             if (!(menu.Items?.LastOrDefault() is MenuFlyoutSeparator))
                 menu.Items?.Add(new MenuFlyoutSeparator());

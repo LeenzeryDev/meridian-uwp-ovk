@@ -12,6 +12,8 @@ using Meridian.Controls;
 using Meridian.Model;
 using Meridian.View.Settings;
 using Meridian.Services;
+using Meridian.Utils.Helpers;
+using Windows.UI.Core;
 
 // The Blank Page item template is documented at http://go.microsoft.com/fwlink/?LinkId=234238
 
@@ -174,6 +176,43 @@ namespace Meridian
 
             if (ContentFrame.SourcePageType != null)
                 UpdateSelectedIndex(ContentFrame.SourcePageType);
+
+            MetroAnimationHelper.AttachImplicitLayoutOffset(BottomBannersPanel, 240);
+            UpdateBanner.RegisterPropertyChangedCallback(VisibilityProperty, (s, dp) =>
+            {
+                if (UpdateBanner.Visibility == Visibility.Visible)
+                    MetroAnimationHelper.AnimateSlideInY(UpdateBanner, 22f, 360);
+            });
+            DownloadBanner.RegisterPropertyChangedCallback(VisibilityProperty, (s, dp) =>
+            {
+                if (DownloadBanner.Visibility == Visibility.Visible)
+                    MetroAnimationHelper.AnimateSlideInY(DownloadBanner, 22f, 360);
+            });
+
+            Window.Current.SizeChanged += CurrentWindow_SizeChanged;
+            UpdateCompactOverlayLayout();
+        }
+
+        private void CurrentWindow_SizeChanged(object sender, WindowSizeChangedEventArgs e)
+        {
+            UpdateCompactOverlayLayout();
+        }
+
+        public void UpdateCompactOverlayLayout()
+        {
+            var isCompactOverlay = CompactOverlayHelper.IsCompactOverlay;
+            var wasCompactOverlay = CompactOverlayGrid.Visibility == Visibility.Visible;
+
+            CompactOverlayGrid.Visibility = isCompactOverlay ? Visibility.Visible : Visibility.Collapsed;
+            SplitView.Visibility = isCompactOverlay ? Visibility.Collapsed : Visibility.Visible;
+            MenuButton.Visibility = isCompactOverlay
+                ? Visibility.Collapsed
+                : (SplitView.DisplayMode == SplitViewDisplayMode.Inline ? Visibility.Collapsed : Visibility.Visible);
+
+            if (isCompactOverlay && !wasCompactOverlay)
+            {
+                MetroAnimationHelper.AnimateScaleFadeIn(CompactOverlayGrid, 0.94f, 420);
+            }
         }
 
         private void SplitViewDisplayModeChanged(DependencyObject e, DependencyProperty p)

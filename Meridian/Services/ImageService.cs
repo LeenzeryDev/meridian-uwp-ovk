@@ -3,7 +3,9 @@ using Meridian.Model;
 using Meridian.Services.Images;
 using System;
 using System.IO;
+using System.Net.Http;
 using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading;
 using System.Threading.Tasks;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
@@ -13,6 +15,12 @@ namespace Meridian.Services
 {
     public class ImageService
     {
+        private const int MaxCoverBytes = 4 * 1024 * 1024;
+        private static readonly HttpClient CoverHttpClient = new HttpClient
+        {
+            Timeout = TimeSpan.FromSeconds(8)
+        };
+
         private IImageResolver _imageResolver;
 
         private CacheService _cacheService;
@@ -171,6 +179,114 @@ namespace Meridian.Services
             var uri = await _imageResolver.GetArtistImageUri(artist, big);
 
             return uri;
+        }
+
+        /// <summary>
+        /// Background-thread-safe track cover download/cache lookup (returns raw JPEG/PNG bytes without touching UI thread).
+        /// </summary>
+        public async Task<byte[]> GetTrackCoverBytesAsync(IAudio track, CancellationToken token = default(CancellationToken))
+        {
+            if (track == null)
+                return null;
+
+            try
+            {
+                var imageKey = $"{track.Artist}_{track.Title}";
+                var cachedStream = await _cacheService.GetCachedImageStream(imageKey);
+                if (cachedStream != null)
+                {
+                    using (cachedStream)
+                    using (var ms = new MemoryStream())
+                    {
+                        await cachedStream.CopyToAsync(ms, 81920, token);
+                        var cachedBytes = ms.ToArray();
+                        if (cachedBytes.Length >= 16 && cachedBytes.Length <= MaxCoverBytes)
+                            return cachedBytes;
+                    }
+                }
+
+                Uri coverUri = track.AlbumCover;
+                if (coverUri == null)
+                {
+                    var resolveTask = ResolveAlbumCoverUri(track.Artist, track.Title);
+                    var completed = await Task.WhenAny(resolveTask, Task.Delay(TimeSpan.FromSeconds(4), token));
+                    if (completed == resolveTask && !resolveTask.IsFaulted && !resolveTask.IsCanceled)
+                    {
+                        coverUri = resolveTask.Result;
+                    }
+                }
+
+                if (coverUri == null || (coverUri.Scheme != "http" && coverUri.Scheme != "https"))
+                    return null;
+
+                var bytes = await DownloadCoverBytesAsync(coverUri, token);
+                if (bytes != null && bytes.Length >= 16)
+                {
+                    try
+                    {
+                        using (var saveStream = new MemoryStream(bytes, writable: false))
+                        {
+                            await _cacheService.SaveImageStream(imageKey, saveStream);
+                        }
+                    }
+                    catch
+                    {
+                    }
+
+                    return bytes;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "ImageService.GetTrackCoverBytesAsync failed");
+            }
+
+            return null;
+        }
+
+        public async Task<byte[]> DownloadCoverBytesAsync(Uri coverUri, CancellationToken token = default(CancellationToken))
+        {
+            if (coverUri == null || (coverUri.Scheme != "http" && coverUri.Scheme != "https"))
+                return null;
+
+            try
+            {
+                using (var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(token))
+                {
+                    linkedCts.CancelAfter(TimeSpan.FromSeconds(6));
+                    using (var response = await CoverHttpClient.GetAsync(coverUri, HttpCompletionOption.ResponseHeadersRead, linkedCts.Token))
+                    {
+                        if (!response.IsSuccessStatusCode)
+                            return null;
+
+                        var contentLength = response.Content.Headers.ContentLength;
+                        if (contentLength.HasValue && contentLength.Value > MaxCoverBytes)
+                            return null;
+
+                        var bytes = await response.Content.ReadAsByteArrayAsync();
+                        if (bytes == null || bytes.Length < 16 || bytes.Length > MaxCoverBytes)
+                            return null;
+
+                        return bytes;
+                    }
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        public async Task WarmTrackCoverCacheAsync(IAudio track, CancellationToken token = default(CancellationToken))
+        {
+            if (track == null)
+                return;
+
+            var imageKey = $"{track.Artist}_{track.Title}";
+            if (_cacheService.IsImageCached(imageKey))
+                return;
+
+            await GetTrackCoverBytesAsync(track, token);
         }
 
         private async Task<Stream> ResizeImage(Stream inputStream, int width, int height)

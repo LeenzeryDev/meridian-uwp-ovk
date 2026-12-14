@@ -23,6 +23,7 @@ namespace Meridian.ViewModel.Common
         private Locale _selectedLocale;
         private Theme _selectedTheme;
         private ColorScheme _selectedColor;
+        private AppUpdateService _updateService;
 
         private bool _isRestartRequired;
 
@@ -33,6 +34,12 @@ namespace Meridian.ViewModel.Common
         public DelegateCommand SignInLastFmCommand { get; private set; }
 
         public DelegateCommand SignOutLastFmCommand { get; private set; }
+
+        public DelegateCommand CheckForUpdatesCommand { get; private set; }
+
+        public DelegateCommand InstallUpdateCommand { get; private set; }
+
+        public DelegateCommand OpenReleasesPageCommand { get; private set; }
 
         #endregion
 
@@ -193,6 +200,18 @@ namespace Meridian.ViewModel.Common
             get { return OpenVkUrlHelper.NormalizeInstanceUrl(AppState.InstanceUrl); }
         }
 
+        public bool IsCheckingUpdates => _updateService?.IsChecking ?? false;
+
+        public bool IsDownloadingUpdate => _updateService?.IsDownloading ?? false;
+
+        public bool IsUpdateBusy => IsCheckingUpdates || IsDownloadingUpdate;
+
+        public bool IsUpdateAvailable => _updateService?.IsUpdateAvailable ?? false;
+
+        public double UpdateDownloadProgress => _updateService?.DownloadProgress ?? 0;
+
+        public string UpdateStatusMessage => _updateService?.StatusMessage;
+
         public LastFmAuthResult LastFmSession
         {
             get { return AppState.LastFmSession; }
@@ -227,6 +246,9 @@ namespace Meridian.ViewModel.Common
 
         public SettingsViewModel()
         {
+            _updateService = Ioc.Resolve<AppUpdateService>();
+            _updateService.StateChanged += UpdateService_StateChanged;
+
             var currentLanguage = ApplicationLanguages.PrimaryLanguageOverride;
             if (string.IsNullOrEmpty(currentLanguage))
                 currentLanguage = Windows.System.UserProfile.GlobalizationPreferences.Languages.FirstOrDefault();
@@ -276,6 +298,31 @@ namespace Meridian.ViewModel.Common
 
                 RaisePropertyChanged(nameof(LastFmSession));
             });
+
+            CheckForUpdatesCommand = new DelegateCommand(async () =>
+            {
+                await _updateService.CheckForUpdatesAsync();
+            });
+
+            InstallUpdateCommand = new DelegateCommand(async () =>
+            {
+                await _updateService.DownloadAndInstallUpdateAsync();
+            });
+
+            OpenReleasesPageCommand = new DelegateCommand(async () =>
+            {
+                await _updateService.OpenReleasePageAsync();
+            });
+        }
+
+        private void UpdateService_StateChanged(object sender, EventArgs e)
+        {
+            RaisePropertyChanged(nameof(IsCheckingUpdates));
+            RaisePropertyChanged(nameof(IsDownloadingUpdate));
+            RaisePropertyChanged(nameof(IsUpdateBusy));
+            RaisePropertyChanged(nameof(IsUpdateAvailable));
+            RaisePropertyChanged(nameof(UpdateDownloadProgress));
+            RaisePropertyChanged(nameof(UpdateStatusMessage));
         }
 
 

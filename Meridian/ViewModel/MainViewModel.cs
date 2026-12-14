@@ -26,8 +26,10 @@ namespace Meridian.ViewModel
     {
         private VkTracksService _tracksService;
         private DownloadService _downloadService;
+        private AppUpdateService _updateService;
         private MusicResolveService _resolveService;
         private User _currentUser;
+        private bool _updateBannerDismissed;
 
         #region Commands
 
@@ -74,7 +76,7 @@ namespace Meridian.ViewModel
         /// <summary>
         /// Show lyrics for track
         /// </summary>
-        public DelegateCommand<AudioVk> ShowTrackLyricsCommand { get; private set; }
+        public DelegateCommand<IAudio> ShowTrackLyricsCommand { get; private set; }
 
         /// <summary>
         /// Find more music for specified track
@@ -148,6 +150,21 @@ namespace Meridian.ViewModel
         /// </summary>
         public DelegateCommand CancelDownloadCommand { get; private set; }
 
+        /// <summary>
+        /// Install available app update command
+        /// </summary>
+        public DelegateCommand InstallUpdateCommand { get; private set; }
+
+        /// <summary>
+        /// Cancel active update download command
+        /// </summary>
+        public DelegateCommand CancelUpdateDownloadCommand { get; private set; }
+
+        /// <summary>
+        /// Dismiss update banner command
+        /// </summary>
+        public DelegateCommand DismissUpdateBannerCommand { get; private set; }
+
         #endregion
 
         public bool IsDownloadBannerVisible => _downloadService?.IsBannerVisible ?? false;
@@ -159,6 +176,14 @@ namespace Meridian.ViewModel
         public double DownloadProgress => _downloadService?.Progress ?? 0;
 
         public string DownloadStatusText => _downloadService?.StatusText;
+
+        public bool IsUpdateBannerVisible => !_updateBannerDismissed && ((_updateService?.IsUpdateAvailable ?? false) || (_updateService?.IsDownloading ?? false));
+
+        public bool IsUpdateDownloading => _updateService?.IsDownloading ?? false;
+
+        public double UpdateDownloadProgress => _updateService?.DownloadProgress ?? 0;
+
+        public string UpdateBannerText => _updateService?.StatusMessage;
 
         /// <summary>
         /// Current user
@@ -179,11 +204,18 @@ namespace Meridian.ViewModel
         {
             _tracksService = Ioc.Resolve<VkTracksService>();
             _downloadService = Ioc.Resolve<DownloadService>();
+            _updateService = Ioc.Resolve<AppUpdateService>();
             _resolveService = Ioc.Resolve<MusicResolveService>();
 
             _downloadService.StateChanged += DownloadService_StateChanged;
+            _updateService.StateChanged += UpdateService_StateChanged;
 
             Messenger.Default.Register<MessageUserAuthChanged>(this, OnMessageUserAuthChanged);
+        }
+
+        public void CheckForUpdatesInBackground()
+        {
+            _ = _updateService.CheckForUpdatesAsync();
         }
 
         public Task<bool> DownloadTracksAsync(IEnumerable<IAudio> tracks, string folderTitle = null)
@@ -230,8 +262,11 @@ namespace Meridian.ViewModel
 
             RemoveTrackFromMyMusicCommand = new DelegateCommand<AudioVk>(RemoveTrackFromMyMusic);
 
-            ShowTrackLyricsCommand = new DelegateCommand<AudioVk>(async track =>
+            ShowTrackLyricsCommand = new DelegateCommand<IAudio>(async track =>
             {
+                if (track == null)
+                    return;
+
                 await PopupControl.Show<TrackLyricsView>(new Dictionary<string, object>
                 {
                     ["track"] = track
@@ -336,6 +371,22 @@ namespace Meridian.ViewModel
             {
                 _downloadService.Cancel();
             });
+
+            InstallUpdateCommand = new DelegateCommand(async () =>
+            {
+                await _updateService.DownloadAndInstallUpdateAsync();
+            });
+
+            CancelUpdateDownloadCommand = new DelegateCommand(() =>
+            {
+                _updateService.CancelDownload();
+            });
+
+            DismissUpdateBannerCommand = new DelegateCommand(() =>
+            {
+                _updateBannerDismissed = true;
+                RaisePropertyChanged(nameof(IsUpdateBannerVisible));
+            });
         }
 
         private void DownloadService_StateChanged(object sender, EventArgs e)
@@ -345,6 +396,17 @@ namespace Meridian.ViewModel
             RaisePropertyChanged(nameof(IsDownloadIndeterminate));
             RaisePropertyChanged(nameof(DownloadProgress));
             RaisePropertyChanged(nameof(DownloadStatusText));
+        }
+
+        private void UpdateService_StateChanged(object sender, EventArgs e)
+        {
+            if (_updateService.IsDownloading)
+                _updateBannerDismissed = false;
+
+            RaisePropertyChanged(nameof(IsUpdateBannerVisible));
+            RaisePropertyChanged(nameof(IsUpdateDownloading));
+            RaisePropertyChanged(nameof(UpdateDownloadProgress));
+            RaisePropertyChanged(nameof(UpdateBannerText));
         }
 
         private async void LoadCurrentUser()

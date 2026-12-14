@@ -5,32 +5,87 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:Meridian.ViewModel.Common"
-    mc:Ignorable="d">
+    mc:Ignorable="d"
+    x:Name="lyricsPopupRoot"
+    Loaded="TrackLyricsView_Loaded"
+    Unloaded="TrackLyricsView_Unloaded">
 
     <Page.DataContext>
         <vm:TrackLyricsViewModel />
     </Page.DataContext>
 
     <Border Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-        <Grid HorizontalAlignment="Stretch" MaxWidth="400" Margin="15,10,15,10">
+        <Grid HorizontalAlignment="Stretch" MaxWidth="480" Margin="18,14,18,14">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition />
+                <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <StackPanel>
+            <StackPanel Margin="0,0,0,10">
                 <TextBlock Text="{Binding Track.Title, Converter={StaticResource StringToUpperConverter}}"
-                       FontWeight="Bold" FontSize="14"/>
-                <TextBlock Text="{Binding Track.Artist}" FontSize="14" Opacity="0.6"/>
+                           FontWeight="Bold" FontSize="16" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding Track.Artist}" FontSize="14" Opacity="0.6" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
 
-            <TextBox Grid.Row="1" IsReadOnly="True" Text="{Binding Lyrics}" BorderThickness="0" AcceptsReturn="True" Padding="0,0,0,0" Margin="0,20,0,0"
-                     TextWrapping="Wrap" Background="Transparent"
-                     ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+            <ProgressRing Grid.Row="1" IsActive="{Binding IsLoading}"
+                          Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}"
+                          Width="32" Height="32" VerticalAlignment="Center" HorizontalAlignment="Center"/>
 
-            <Button Content="{Binding [Close], Source={StaticResource Resources}}" VerticalAlignment="Bottom" Command="{Binding CloseCommand}" Grid.Row="2"
-                    Style="{StaticResource HighlightButtonStyle}" HorizontalAlignment="Right" Margin="0,10,0,0" />
+            <!-- Synced lyrics -->
+            <ScrollViewer x:Name="PopupLyricsScrollViewer" Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollMode="Disabled"
+                          DirectManipulationStarted="PopupLyricsScrollViewer_OnUserScroll"
+                          PointerWheelChanged="PopupLyricsScrollViewer_OnUserScroll"
+                          Visibility="{Binding IsSyncedLyrics, Converter={StaticResource BoolToVisibilityConverter}}">
+                <ItemsControl x:Name="PopupSyncedItemsControl" ItemsSource="{Binding SyncedLyrics}" Margin="0,6,0,60">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource SimpleButtonStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Padding="0,6,8,6"
+                                    Command="{Binding DataContext.SeekToLyricCommand, ElementName=lyricsPopupRoot}"
+                                    CommandParameter="{Binding}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="3"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Rectangle x:Name="PopupLyricBar" Width="3" VerticalAlignment="Stretch" Margin="0,2,0,2"
+                                               Fill="{ThemeResource SystemControlForegroundAccentBrush}"
+                                               Opacity="{Binding ActiveBarOpacity}"/>
+                                    <TextBlock x:Name="PopupLyricText" Grid.Column="1" Margin="10,0,0,0"
+                                               Text="{Binding Text}"
+                                               TextWrapping="Wrap"
+                                               FontSize="{Binding LineFontSize}"
+                                               FontWeight="{Binding IsActive, Converter={StaticResource LyricActiveFontWeightConverter}}"
+                                               Foreground="{Binding IsActive, Converter={StaticResource LyricActiveForegroundConverter}}"
+                                               Opacity="{Binding LineOpacity}"/>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Plain lyrics fallback -->
+            <TextBox x:Name="PopupPlainLyricsBox" Grid.Row="1" IsReadOnly="True" Text="{Binding Lyrics}" BorderThickness="0" AcceptsReturn="True" Padding="0,0,0,0" Margin="0,8,0,0"
+                     TextWrapping="Wrap" Background="Transparent"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     Visibility="{Binding IsPlainLyrics, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+            <!-- Empty / Instrumental -->
+            <TextBlock Grid.Row="1" Text="{Binding StatusText}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                       FontSize="16" FontWeight="Light" Opacity="0.55" TextAlignment="Center"
+                       Visibility="{Binding IsLyricsEmpty, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+            <Grid Grid.Row="2" Margin="0,10,0,0">
+                <TextBlock Text="{Binding SourceText}" FontSize="11" Opacity="0.5" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                <Button Content="{Binding [Close], Source={StaticResource Resources}}" Command="{Binding CloseCommand}"
+                        Style="{StaticResource HighlightButtonStyle}" HorizontalAlignment="Right" />
+            </Grid>
         </Grid>
     </Border>
 </Page>

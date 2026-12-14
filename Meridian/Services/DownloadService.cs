@@ -24,6 +24,8 @@ namespace Meridian.Services
 
         private readonly VkTracksService _tracksService;
         private readonly MusicResolveService _resolveService;
+        private readonly ImageService _imageService;
+        private readonly OfflineAudioService _offlineAudioService;
         private CancellationTokenSource _downloadCts;
         private int _statusVersion;
 
@@ -39,10 +41,16 @@ namespace Meridian.Services
 
         public string StatusText { get; private set; }
 
-        public DownloadService(VkTracksService tracksService, MusicResolveService resolveService)
+        public DownloadService(
+            VkTracksService tracksService,
+            MusicResolveService resolveService,
+            ImageService imageService,
+            OfflineAudioService offlineAudioService)
         {
             _tracksService = tracksService;
             _resolveService = resolveService;
+            _imageService = imageService;
+            _offlineAudioService = offlineAudioService;
         }
 
         public void Cancel()
@@ -80,6 +88,10 @@ namespace Meridian.Services
                 {
                     UpdateState(true, true, false, fraction * 100.0, string.Format(Resources.GetStringByKey("Download_TrackProgress"), label));
                 });
+
+                var coverBytes = await _imageService.GetTrackCoverBytesAsync(track, token);
+                await Id3TagWriter.ApplyTagsAsync(targetFile, track, albumTitle: null, trackNumber: 0, coverBytes: coverBytes, token: token);
+                await _offlineAudioService.RegisterDownloadedFileAsync(track, targetFile);
 
                 ShowTransientStatus(string.Format(Resources.GetStringByKey("Download_CompletedSingle"), label));
                 return true;
@@ -123,7 +135,15 @@ namespace Meridian.Services
                     return false;
                 }
 
-                return await DownloadTracksInternalAsync(tracks, playlist.Title, token);
+                Uri playlistCoverUri = null;
+                if (!string.IsNullOrWhiteSpace(playlist.Image) &&
+                    Uri.TryCreate(playlist.Image, UriKind.Absolute, out var parsedCover) &&
+                    (parsedCover.Scheme == "http" || parsedCover.Scheme == "https"))
+                {
+                    playlistCoverUri = parsedCover;
+                }
+
+                return await DownloadTracksInternalAsync(tracks, playlist.Title, token, playlist.Title, playlistCoverUri);
             }
             catch (OperationCanceledException)
             {
@@ -216,7 +236,7 @@ namespace Meridian.Services
             }
         }
 
-        private async Task<bool> DownloadTracksInternalAsync(List<IAudio> tracks, string folderTitle, CancellationToken token)
+        private async Task<bool> DownloadTracksInternalAsync(List<IAudio> tracks, string folderTitle, CancellationToken token, string albumTag = null, Uri albumCoverUri = null)
         {
             var pickedFolder = await ResolveBatchTargetFolderAsync();
             if (pickedFolder == null)
@@ -233,6 +253,20 @@ namespace Meridian.Services
                 {
                     targetFolder = await pickedFolder.CreateFolderAsync(safeFolderName, CreationCollisionOption.OpenIfExists);
                 }
+            }
+
+            var batchFolderToken = _offlineAudioService.RegisterFolderForBatch(targetFolder);
+
+            byte[] sharedAlbumCoverBytes = null;
+            if (albumCoverUri != null)
+            {
+                sharedAlbumCoverBytes = await _imageService.DownloadCoverBytesAsync(albumCoverUri, token);
+            }
+            else if (!string.IsNullOrWhiteSpace(albumTag))
+            {
+                var firstCover = tracks.FirstOrDefault(t => t.AlbumCover != null)?.AlbumCover;
+                if (firstCover != null)
+                    sharedAlbumCoverBytes = await _imageService.DownloadCoverBytesAsync(firstCover, token);
             }
 
             int total = tracks.Count;
@@ -269,6 +303,7 @@ namespace Meridian.Services
                         var props = await existingItem.GetBasicPropertiesAsync();
                         if (props.Size > 0)
                         {
+                            await _offlineAudioService.RegisterDownloadedFileAsync(track, existingItem, batchFolderToken);
                             skipped++;
                             continue;
                         }
@@ -282,6 +317,11 @@ namespace Meridian.Services
                         var pct = ((indexSnapshot + fraction) * 100.0) / total;
                         UpdateState(true, true, false, pct, string.Format(Resources.GetStringByKey("Download_BatchProgress"), indexSnapshot + 1, total, display));
                     });
+
+                    var coverBytes = sharedAlbumCoverBytes ?? await _imageService.GetTrackCoverBytesAsync(track, token);
+                    uint trackNumber = !string.IsNullOrWhiteSpace(albumTag) ? (uint)(i + 1) : 0;
+                    await Id3TagWriter.ApplyTagsAsync(file, track, albumTag, trackNumber, coverBytes, token);
+                    await _offlineAudioService.RegisterDownloadedFileAsync(track, file, batchFolderToken);
 
                     downloaded++;
                 }

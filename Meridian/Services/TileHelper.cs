@@ -1,5 +1,6 @@
 ﻿using Meridian.Interfaces;
 using Microsoft.Toolkit.Uwp.Notifications;
+using System;
 using System.Threading.Tasks;
 using Windows.Data.Xml.Dom;
 using Windows.UI.Notifications;
@@ -10,25 +11,53 @@ namespace Meridian.Services
     {
         private static string _lastTileXml;
 
+        public static void ClearTile()
+        {
+            try
+            {
+                _lastTileXml = null;
+                TileUpdateManager.CreateTileUpdaterForApplication().Clear();
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "TileHelper.ClearTile failed");
+            }
+        }
+
         public static void UpdateIsPlaying(bool isPlaying)
         {
             if (string.IsNullOrEmpty(_lastTileXml))
                 return;
 
-            if (isPlaying)
-                _lastTileXml = _lastTileXml.Replace("play-icon", "pause-icon");
-            else
-                _lastTileXml = _lastTileXml.Replace("pause-icon", "play-icon");
+            try
+            {
+                if (isPlaying)
+                    _lastTileXml = _lastTileXml.Replace("play-icon", "pause-icon");
+                else
+                    _lastTileXml = _lastTileXml.Replace("pause-icon", "play-icon");
 
-            var updater = TileUpdateManager.CreateTileUpdaterForApplication();
-            var xml = new XmlDocument();
-            xml.LoadXml(_lastTileXml);
+                var updater = TileUpdateManager.CreateTileUpdaterForApplication();
+                var xml = new XmlDocument();
+                xml.LoadXml(_lastTileXml);
 
-            updater.Update(new TileNotification(xml));
+                updater.Update(new TileNotification(xml));
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "TileHelper.UpdateIsPlaying failed");
+            }
         }
 
         public static async Task UpdateMainTile(IAudio currentTrack, bool isPlaying = false)
         {
+            if (currentTrack == null)
+            {
+                ClearTile();
+                return;
+            }
+
+            try
+            {
             var imageService = Ioc.Resolve<ImageService>();
             var imageUri = await imageService.GetTileImageUri(currentTrack.Artist, currentTrack.Title);
 
@@ -201,6 +230,11 @@ namespace Meridian.Services
             var xml = tileContent.GetXml();
             _lastTileXml = xml.GetXml();
             updater.Update(new TileNotification(xml));
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "TileHelper.UpdateMainTile failed");
+            }
         }
     }
 }

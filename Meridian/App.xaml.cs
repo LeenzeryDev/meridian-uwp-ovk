@@ -84,6 +84,8 @@ namespace Meridian
                 else
                     NavigationService.Navigate(typeof(ExploreView));
             }
+
+            ViewModel.ViewModelLocator.Main?.CheckForUpdatesInBackground();
         }
 
         public override async void OnSuspending(SuspendingEventArgs e)

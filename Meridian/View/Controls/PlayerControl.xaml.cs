@@ -1,4 +1,5 @@
 ﻿using Meridian.Services;
+using Meridian.Utils.Helpers;
 using System;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
@@ -80,11 +81,30 @@ namespace Meridian.View.Controls
         private void PlayerControlLoaded(object sender, RoutedEventArgs e)
         {
             AudioService.Instance.PlayStateChanged += Instance_PlayStateChanged;
+            AudioService.Instance.CurrentAudioChanged += Instance_CurrentAudioChanged;
         }
         
         private void PlayerControlUnloaded(object sender, RoutedEventArgs e)
         {
             AudioService.Instance.PlayStateChanged -= Instance_PlayStateChanged;
+            AudioService.Instance.CurrentAudioChanged -= Instance_CurrentAudioChanged;
+        }
+
+        private void Instance_CurrentAudioChanged(object sender, EventArgs e)
+        {
+            MetroAnimationHelper.AnimateSlideInX(TrackInfoPanel, 18f, 440);
+        }
+
+        private void AlbumArtGrid_PointerEntered(object sender, PointerRoutedEventArgs e)
+        {
+            if (CompactOverlayButton.Visibility == Visibility.Visible)
+                MetroAnimationHelper.AnimateHoverOverlay(CompactOverlayButton, visible: true);
+        }
+
+        private void AlbumArtGrid_PointerExited(object sender, PointerRoutedEventArgs e)
+        {
+            if (CompactOverlayButton.Visibility == Visibility.Visible)
+                MetroAnimationHelper.AnimateHoverOverlay(CompactOverlayButton, visible: false);
         }
 
         private void Instance_PlayStateChanged(object sender, EventArgs e)

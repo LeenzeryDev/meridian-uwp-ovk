@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using GalaSoft.MvvmLight.Messaging;
 using Meridian.Utils.Messaging;
 using Meridian.Model;
+using Meridian.Utils.Helpers;
 using Windows.UI.Xaml.Media.Imaging;
 
 namespace Meridian.ViewModel
@@ -52,7 +53,19 @@ namespace Meridian.ViewModel
         /// </summary>
         public DelegateCommand<IList<IAudio>> PlayTracklistCommand { get; private set; }
 
+        /// <summary>
+        /// Toggle Desktop CompactOverlay (PiP / Always-on-Top) mode
+        /// </summary>
+        public DelegateCommand ToggleCompactOverlayCommand { get; private set; }
+
+        /// <summary>
+        /// Exit Desktop CompactOverlay mode back to full window
+        /// </summary>
+        public DelegateCommand ExitCompactOverlayCommand { get; private set; }
+
         #endregion
+
+        public bool IsCompactOverlaySupported => CompactOverlayHelper.IsSupported;
 
         /// <summary>
         /// Is playing
@@ -181,6 +194,18 @@ namespace Meridian.ViewModel
             PlayTracklistCommand = new DelegateCommand<IList<IAudio>>(tracks =>
             {
                 AudioService.Instance.PlayAudio(tracks.First(), tracks);
+            });
+
+            ToggleCompactOverlayCommand = new DelegateCommand(async () =>
+            {
+                await CompactOverlayHelper.ToggleAsync();
+                Shell.Current?.UpdateCompactOverlayLayout();
+            });
+
+            ExitCompactOverlayCommand = new DelegateCommand(async () =>
+            {
+                await CompactOverlayHelper.ExitAsync();
+                Shell.Current?.UpdateCompactOverlayLayout();
             });
         }
 
@@ -357,6 +382,7 @@ namespace Meridian.ViewModel
                 TrackImage = null;
 
                 AudioService.Instance.Stop();
+                TileHelper.ClearTile();
             }
         }
 

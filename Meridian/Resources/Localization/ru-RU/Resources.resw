@@ -567,4 +567,70 @@
   <data name="Yesterday" xml:space="preserve">
     <value>вчера</value>
   </data>
+  <data name="Update_SectionTitle" xml:space="preserve">
+    <value>ОБНОВЛЕНИЯ</value>
+  </data>
+  <data name="Update_CheckButton" xml:space="preserve">
+    <value>Проверить обновления</value>
+  </data>
+  <data name="Update_InstallButton" xml:space="preserve">
+    <value>Установить обновление</value>
+  </data>
+  <data name="Update_GitHubButton" xml:space="preserve">
+    <value>Открыть на GitHub</value>
+  </data>
+  <data name="Update_Checking" xml:space="preserve">
+    <value>Проверка обновлений...</value>
+  </data>
+  <data name="Update_UpToDate" xml:space="preserve">
+    <value>Установлена последняя версия</value>
+  </data>
+  <data name="Update_Available" xml:space="preserve">
+    <value>Доступно обновление: {0}</value>
+  </data>
+  <data name="Update_Downloading" xml:space="preserve">
+    <value>Скачивание обновления {0}...</value>
+  </data>
+  <data name="Update_LaunchingInstaller" xml:space="preserve">
+    <value>Запуск установщика Windows...</value>
+  </data>
+  <data name="Update_OpenGitHubFallback" xml:space="preserve">
+    <value>Открытие страницы релиза на GitHub...</value>
+  </data>
+  <data name="Update_CheckFailed" xml:space="preserve">
+    <value>Не удалось проверить обновления</value>
+  </data>
+  <data name="Update_DownloadFailed" xml:space="preserve">
+    <value>Не удалось скачать обновление</value>
+  </data>
+  <data name="Player_CompactOverlay" xml:space="preserve">
+    <value>Мини-режим (поверх окон)</value>
+  </data>
+  <data name="Player_ExitCompactOverlay" xml:space="preserve">
+    <value>Вернуться к обычному окну</value>
+  </data>
+  <data name="NowPlaying_TabQueue" xml:space="preserve">
+    <value>Очередь</value>
+  </data>
+  <data name="NowPlaying_TabPlayer" xml:space="preserve">
+    <value>Плеер</value>
+  </data>
+  <data name="Player_MoreActions" xml:space="preserve">
+    <value>Ещё</value>
+  </data>
+  <data name="NowPlaying_TabLyrics" xml:space="preserve">
+    <value>Текст песни</value>
+  </data>
+  <data name="Lyrics_NotFound" xml:space="preserve">
+    <value>Текст песни не найден</value>
+  </data>
+  <data name="Lyrics_Instrumental" xml:space="preserve">
+    <value>♪ Инструментальная композиция</value>
+  </data>
+  <data name="Lyrics_SourceSynced" xml:space="preserve">
+    <value>{0} · Синхронизировано</value>
+  </data>
+  <data name="Lyrics_TapToSeek" xml:space="preserve">
+    <value>Нажмите на строку для перемотки</value>
+  </data>
 </root>

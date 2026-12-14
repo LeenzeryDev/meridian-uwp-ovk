@@ -28,7 +28,10 @@ namespace Meridian
             SimpleIoc.Default.Register<DiscoveryService>();
             SimpleIoc.Default.Register<MusicResolveService>();
             SimpleIoc.Default.Register<ScrobblingService>();
+            SimpleIoc.Default.Register<LyricsService>();
+            SimpleIoc.Default.Register<OfflineAudioService>();
             SimpleIoc.Default.Register<DownloadService>();
+            SimpleIoc.Default.Register<AppUpdateService>();
         }
 
         public static T Resolve<T>()

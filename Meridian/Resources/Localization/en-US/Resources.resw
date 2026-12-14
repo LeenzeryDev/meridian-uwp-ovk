@@ -576,4 +576,70 @@
   <data name="Yesterday" xml:space="preserve">
     <value>yesterday</value>
   </data>
+  <data name="Update_SectionTitle" xml:space="preserve">
+    <value>UPDATES</value>
+  </data>
+  <data name="Update_CheckButton" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Update_InstallButton" xml:space="preserve">
+    <value>Install update</value>
+  </data>
+  <data name="Update_GitHubButton" xml:space="preserve">
+    <value>Open on GitHub</value>
+  </data>
+  <data name="Update_Checking" xml:space="preserve">
+    <value>Checking for updates...</value>
+  </data>
+  <data name="Update_UpToDate" xml:space="preserve">
+    <value>You have the latest version</value>
+  </data>
+  <data name="Update_Available" xml:space="preserve">
+    <value>Update available: {0}</value>
+  </data>
+  <data name="Update_Downloading" xml:space="preserve">
+    <value>Downloading update {0}...</value>
+  </data>
+  <data name="Update_LaunchingInstaller" xml:space="preserve">
+    <value>Opening Windows App Installer...</value>
+  </data>
+  <data name="Update_OpenGitHubFallback" xml:space="preserve">
+    <value>Opening GitHub release page...</value>
+  </data>
+  <data name="Update_CheckFailed" xml:space="preserve">
+    <value>Unable to check for updates</value>
+  </data>
+  <data name="Update_DownloadFailed" xml:space="preserve">
+    <value>Unable to download update</value>
+  </data>
+  <data name="Player_CompactOverlay" xml:space="preserve">
+    <value>Mini mode (Always on top)</value>
+  </data>
+  <data name="Player_ExitCompactOverlay" xml:space="preserve">
+    <value>Back to full view</value>
+  </data>
+  <data name="NowPlaying_TabQueue" xml:space="preserve">
+    <value>Queue</value>
+  </data>
+  <data name="NowPlaying_TabPlayer" xml:space="preserve">
+    <value>Player</value>
+  </data>
+  <data name="Player_MoreActions" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="NowPlaying_TabLyrics" xml:space="preserve">
+    <value>Lyrics</value>
+  </data>
+  <data name="Lyrics_NotFound" xml:space="preserve">
+    <value>Lyrics not found for this track</value>
+  </data>
+  <data name="Lyrics_Instrumental" xml:space="preserve">
+    <value>♪ Instrumental track</value>
+  </data>
+  <data name="Lyrics_SourceSynced" xml:space="preserve">
+    <value>{0} · Synced</value>
+  </data>
+  <data name="Lyrics_TapToSeek" xml:space="preserve">
+    <value>Tap any line to seek</value>
+  </data>
 </root>

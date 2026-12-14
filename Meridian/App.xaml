@@ -38,6 +38,8 @@
             <converters:PostTimeConverter x:Key="PostTimeConverter"/>
             <converters:GridLengthConverter x:Key="GridLengthConverter"/>
             <converters:BoolToSelectionModeConverter x:Key="BoolToSelectionModeConverter" />
+            <converters:LyricActiveForegroundConverter x:Key="LyricActiveForegroundConverter" />
+            <converters:LyricActiveFontWeightConverter x:Key="LyricActiveFontWeightConverter" />
 
             <commonConverters:StringToUpperConverter x:Key="StringToUpperConverter"/>
             <commonConverters:IsEmptyToVisibilityConverter x:Key="IsEmptyToVisibilityConverter"/>

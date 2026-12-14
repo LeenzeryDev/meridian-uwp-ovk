@@ -137,6 +137,21 @@ namespace Meridian.Model
         }
 
         /// <summary>
+        /// Peeks at the next track that will play automatically without changing the current index.
+        /// </summary>
+        public IAudio PeekNext()
+        {
+            if (Items == null || Items.Count < 2 || Repeat == RepeatMode.Always)
+                return null;
+
+            var nextIndex = _currentIndex + 1;
+            if (nextIndex < 0 || nextIndex >= Items.Count)
+                return null;
+
+            return Items[nextIndex];
+        }
+
+        /// <summary>
         /// Move to previous track. After finishing this method, CurrentAudio will contain previous track (if possible).
         /// </summary>
         public void MovePrevious()

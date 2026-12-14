@@ -14,6 +14,7 @@ using Windows.ApplicationModel;
 using Windows.Media;
 using Windows.Media.Core;
 using Windows.Media.Playback;
+using Windows.Storage;
 using Windows.Storage.Streams;
 using Windows.UI.Xaml;
 
@@ -27,6 +28,8 @@ namespace Meridian.Services
         private MediaPlayer _mediaPlayer = new MediaPlayer();
 
         private CancellationTokenSource _resolveCancellationToken;
+        private CancellationTokenSource _preloadCancellationToken;
+        private string _preloadedForTrackKey;
 
         //events
         public event EventHandler PlayStateChanged;
@@ -115,7 +118,7 @@ namespace Meridian.Services
                 return;
 
             if (_mediaPlayer.PlaybackSession.PlaybackState == MediaPlaybackState.None || _mediaPlayer.Source == null) //source missing
-                PlayFrom(CurrentPlaylist.CurrentItem.Source);
+                PlayTrackAsync(CurrentPlaylist.CurrentItem);
             else
                 _mediaPlayer.Play();
         }
@@ -136,6 +139,7 @@ namespace Meridian.Services
             //will automatically pause and seek to 0
             CurrentPlaylist.CurrentItem = null;
             CurrentPlaylist.ClearAll();
+            TileHelper.ClearTile();
         }
 
         /// <summary>
@@ -213,7 +217,7 @@ namespace Meridian.Services
             else
             {
                 if (_currentPlaylist.CurrentItem == audio)
-                    PlayFrom(_currentPlaylist.CurrentItem.Source);
+                    PlayTrackAsync(_currentPlaylist.CurrentItem);
                 else
                     _currentPlaylist.CurrentItem = audio;
             }
@@ -280,7 +284,7 @@ namespace Meridian.Services
             _currentPlaylist.OnCurrentItemChanged += CurrentPlaylistOnCurrentItemChanged;
 
             _positionTimer = new DispatcherTimer();
-            _positionTimer.Interval = TimeSpan.FromMilliseconds(500);
+            _positionTimer.Interval = TimeSpan.FromMilliseconds(200);
             _positionTimer.Tick += PositionTimerOnTick;
 
             Volume = AppState.Volume;
@@ -318,43 +322,62 @@ namespace Meridian.Services
         {
             Pause();
             Seek(TimeSpan.Zero);
+            _preloadedForTrackKey = null;
 
             UpdateTransportControl();
 
             if (audio == null)
                 return;
 
-            if (audio.Source != null)
+            DispatcherHelper.CheckBeginInvokeOnUI(() =>
             {
-                PlayFrom(audio.Source);
+                CurrentAudioChanged?.Invoke(this, EventArgs.Empty);
+            });
 
-                DispatcherHelper.CheckBeginInvokeOnUI(() =>
-                {
-                    CurrentAudioChanged?.Invoke(this, EventArgs.Empty);
-                });
-            }
-            else
-            {
-                DispatcherHelper.CheckBeginInvokeOnUI(() =>
-                {
-                    CurrentAudioChanged?.Invoke(this, EventArgs.Empty);
-                });
-
-                TryResolveTrack(audio);
-            }
+            PlayTrackAsync(audio);
         }
 
-        private async void TryResolveTrack(IAudio audio)
+        private async void PlayTrackAsync(IAudio audio)
         {
+            if (audio == null)
+                return;
+
             if (_resolveCancellationToken != null)
                 _resolveCancellationToken.Cancel();
 
             _resolveCancellationToken = new CancellationTokenSource();
-
             var token = _resolveCancellationToken.Token;
 
             try
             {
+                var offlineService = Ioc.Resolve<OfflineAudioService>();
+
+                // 1. Offline playback from previously downloaded local file
+                var offlineFile = await offlineService.TryGetOfflineFileAsync(audio);
+                if (offlineFile != null)
+                {
+                    if (!token.IsCancellationRequested)
+                        PlayFromStorageFile(offlineFile);
+                    return;
+                }
+
+                // 2. Instant playback from rolling next-track preload cache
+                var preloadedFile = await offlineService.TryGetPreloadedFileAsync(audio);
+                if (preloadedFile != null)
+                {
+                    if (!token.IsCancellationRequested)
+                        PlayFromStorageFile(preloadedFile);
+                    return;
+                }
+
+                // 3. Remote playback (resolving URL if missing)
+                if (audio.Source != null)
+                {
+                    if (!token.IsCancellationRequested)
+                        PlayFrom(audio.Source);
+                    return;
+                }
+
                 var resolvedTrack = await Ioc.Resolve<MusicResolveService>().ResolveTrack(audio.Title, audio.Artist, audio.Duration, token);
 
                 if (resolvedTrack != null && !token.IsCancellationRequested)
@@ -369,21 +392,79 @@ namespace Meridian.Services
                     UpdateTransportControl();
                 }
             }
+            catch (OperationCanceledException)
+            {
+            }
             catch (Exception ex)
             {
-                Logger.Error(ex, "Unable to resolve track");
+                Logger.Error(ex, "Unable to play or resolve track");
             }
         }
 
         private void PlayFrom(Uri source)
         {
+            if (source == null)
+                return;
+
             _mediaPlayer.Source = MediaSource.CreateFromUri(source);
+            _mediaPlayer.Play();
+        }
+
+        private void PlayFromStorageFile(StorageFile file)
+        {
+            if (file == null)
+                return;
+
+            _mediaPlayer.Source = MediaSource.CreateFromStorageFile(file);
             _mediaPlayer.Play();
         }
 
         private void PositionTimerOnTick(object sender, object o)
         {
-            PositionChanged?.Invoke(this, Position);
+            var pos = Position;
+            PositionChanged?.Invoke(this, pos);
+
+            TryTriggerNextTrackPreload(pos);
+        }
+
+        private void TryTriggerNextTrackPreload(TimeSpan position)
+        {
+            var current = _currentPlaylist?.CurrentItem;
+            if (current == null || Repeat == RepeatMode.Always)
+                return;
+
+            var duration = Duration;
+            if (duration <= TimeSpan.Zero)
+                return;
+
+            if ((duration - position) > TimeSpan.FromSeconds(15))
+                return;
+
+            var currentKey = OfflineAudioService.GetTrackKey(current) ?? current.Title;
+            if (string.Equals(_preloadedForTrackKey, currentKey, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var nextTrack = _currentPlaylist.PeekNext();
+            if (nextTrack == null || ReferenceEquals(nextTrack, current))
+                return;
+
+            _preloadedForTrackKey = currentKey;
+
+            if (_preloadCancellationToken != null)
+            {
+                try
+                {
+                    _preloadCancellationToken.Cancel();
+                    _preloadCancellationToken.Dispose();
+                }
+                catch
+                {
+                }
+            }
+
+            _preloadCancellationToken = new CancellationTokenSource();
+            var preloadToken = _preloadCancellationToken.Token;
+            _ = Ioc.Resolve<OfflineAudioService>().PreloadTrackAsync(nextTrack, preloadToken);
         }
 
         private void UpdateTransportControl()
@@ -436,11 +517,11 @@ namespace Meridian.Services
 
         private void MediaPlayerOnMediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
         {
-            if (args.Error == MediaPlayerError.SourceNotSupported)
+            if (args.Error == MediaPlayerError.SourceNotSupported && CurrentPlaylist.CurrentItem != null)
             {
                 //audio source url may expire
                 CurrentPlaylist.CurrentItem.Source = null;
-                TryResolveTrack(CurrentPlaylist.CurrentItem);
+                PlayTrackAsync(CurrentPlaylist.CurrentItem);
             }
             else
                 Logger.Error(null, "Media failed. " + args.Error + " " + args.ErrorMessage);
