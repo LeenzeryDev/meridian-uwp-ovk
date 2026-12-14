@@ -179,7 +179,13 @@ namespace Meridian.ViewModel.Common
 
         public string Version
         {
-            get { return AppInfoHelper.GetAppVersionString(); }
+            get
+            {
+                var baseVersion = AppInfoHelper.GetAppVersionString();
+                return string.IsNullOrEmpty(BuildInfo.CommitHash)
+                    ? baseVersion
+                    : $"{baseVersion}+{BuildInfo.CommitHash}";
+            }
         }
 
         public string InstanceUrl

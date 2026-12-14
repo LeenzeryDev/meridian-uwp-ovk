@@ -728,11 +728,18 @@
     <VisualStudioVersion>14.0</VisualStudioVersion>
   </PropertyGroup>
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />
-  <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
-       Other similar extension points exist, see Microsoft.Common.targets.
-  <Target Name="BeforeBuild">
+  <Target Name="GenerateBuildInfo" BeforeTargets="MarkupCompilePass1;BeforeCompile;CoreCompile">
+    <Exec Command="git rev-parse --short=7 HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardErrorImportance="low" Condition="'$(GitCommitSha)' == ''">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitCommitSha" />
+    </Exec>
+    <PropertyGroup>
+      <_SanitizedGitCommitSha>$([System.Text.RegularExpressions.Regex]::Replace('$(GitCommitSha)', '[^0-9a-fA-F]', ''))</_SanitizedGitCommitSha>
+      <_BuildInfoFile>$(IntermediateOutputPath)BuildInfo.g.cs</_BuildInfoFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_BuildInfoFile)" Overwrite="true" WriteOnlyWhenDifferent="true" Lines="namespace Meridian.Utils.Helpers { internal static class BuildInfo { public const string CommitHash = &quot;$(_SanitizedGitCommitSha)&quot;%3B } }" />
+    <ItemGroup>
+      <Compile Include="$(_BuildInfoFile)" Condition="!@(Compile->AnyHaveMetadataValue('Identity', '$(_BuildInfoFile)'))" />
+      <FileWrites Include="$(_BuildInfoFile)" />
+    </ItemGroup>
   </Target>
-  <Target Name="AfterBuild">
-  </Target>
-  -->
 </Project>
