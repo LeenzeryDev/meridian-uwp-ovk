@@ -2,12 +2,14 @@ name: Build & Release (UWP)
 
 on:
   push:
+    branches:
+      - master
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Optional tag name to publish a GitHub Release (leave empty to build artifacts only)'
+        description: 'Optional tag name to publish a GitHub Release (defaults to latest)'
         required: false
         type: string
       platforms:
@@ -18,6 +20,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-release:
@@ -34,22 +40,39 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $tag = ""
+          $shortSha = "${{ github.sha }}".Substring(0, 7)
+          $isRolling = "false"
+
           if ("${{ github.ref_type }}" -eq "tag") {
             $tag = "${{ github.ref_name }}"
+            $cleanVer = $tag.TrimStart('v')
+            $releaseName = "Meridian for OpenVK UWP $tag"
           } elseif (-not [string]::IsNullOrWhiteSpace("${{ inputs.release_tag }}")) {
             $tag = "${{ inputs.release_tag }}".Trim()
+            $cleanVer = $tag.TrimStart('v')
+            $isRolling = if ($tag -eq "latest") { "true" } else { "false" }
+            $releaseName = if ($isRolling -eq "true") { "Meridian for OpenVK UWP — Latest ($shortSha)" } else { "Meridian for OpenVK UWP $tag" }
+          } else {
+            $tag = "latest"
+            $cleanVer = "latest"
+            $isRolling = "true"
+            $releaseName = "Meridian for OpenVK UWP — Latest ($shortSha)"
           }
-          $cleanVer = if ($tag) { $tag.TrimStart('v') } else { "dev-${{ github.run_number }}" }
+
           $platforms = if (-not [string]::IsNullOrWhiteSpace("${{ inputs.platforms }}")) { "${{ inputs.platforms }}".Trim() } else { "x86|x64|ARM" }
+          $commitSubject = (git log -1 --pretty=%s).Trim()
 
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "version=$cleanVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "is_rolling=$isRolling" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "release_name=$releaseName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "short_sha=$shortSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "commit_subject=$commitSubject" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "platforms=$platforms" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          Write-Host "Tag: '$tag', Version: '$cleanVer', Platforms: '$platforms'"
+          Write-Host "Tag: '$tag', Version: '$cleanVer', Rolling: '$isRolling', Platforms: '$platforms', Commit: '$shortSha'"
 
       - name: Sync Package.appxmanifest version from tag
-        if: steps.version.outputs.tag != ''
+        if: steps.version.outputs.is_rolling != 'true'
         shell: pwsh
         run: |
           $ver = "${{ steps.version.outputs.version }}"
@@ -83,6 +106,7 @@ jobs:
             /t:Build `
             /p:Configuration=Release `
             /p:Platform=x64 `
+            /p:GitCommitSha="${{ steps.version.outputs.short_sha }}" `
             /p:AppxBundle=Always `
             /p:AppxBundlePlatforms="$platforms" `
             /p:UapAppxPackageBuildMode=SideloadOnly `
@@ -123,17 +147,40 @@ jobs:
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Meridian-OpenVK-UWP-${{ steps.version.outputs.version }}
+          name: Meridian-OpenVK-UWP-${{ steps.version.outputs.version }}-${{ steps.version.outputs.short_sha }}
           path: release-assets/*
           if-no-files-found: error
 
+      - name: Update rolling tag and clean previous assets
+        if: steps.version.outputs.is_rolling == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ steps.version.outputs.tag }}"
+          git tag -f $tag ${{ github.sha }}
+          git push -f origin "refs/tags/$tag"
+
+          $assets = gh release view $tag --json assets --jq '.assets[].name' 2>$null
+          if ($LASTEXITCODE -eq 0 -and $assets) {
+            foreach ($asset in $assets) {
+              if (-not [string]::IsNullOrWhiteSpace($asset)) {
+                gh release delete-asset $tag $asset --yes
+              }
+            }
+          }
+
       - name: Publish GitHub Release
-        if: steps.version.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: Meridian for OpenVK UWP ${{ steps.version.outputs.tag }}
-          generate_release_notes: true
+          name: ${{ steps.version.outputs.release_name }}
+          body: |
+            Automatic build from `${{ github.ref_name }}` (`${{ steps.version.outputs.short_sha }}`, run #${{ github.run_number }}).
+
+            Latest commit: ${{ steps.version.outputs.commit_subject }}
+          make_latest: true
+          generate_release_notes: ${{ steps.version.outputs.is_rolling != 'true' }}
           files: |
             release-assets/*.appxbundle
             release-assets/*.msixbundle
