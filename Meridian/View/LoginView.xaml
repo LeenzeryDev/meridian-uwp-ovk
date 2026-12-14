@@ -478,7 +478,8 @@
     </Page.Resources>
 
     <Grid>
-        <Grid x:Name="MainGrid" HorizontalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid x:Name="MainGrid" HorizontalAlignment="Center" Margin="0,0,0,40">
             <Grid.RowDefinitions>
                 <RowDefinition Height="0.1*"/>
                 <RowDefinition />
@@ -575,6 +576,7 @@
                 </Button>
             </StackPanel>
         </Grid>
+        </ScrollViewer>
 
         <TextBlock Text="© Artem Shuba, LeenzeryDev 2011 ― 2026" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,15" FontSize="12" Opacity="0.6" CharacterSpacing="20"/>
     </Grid>

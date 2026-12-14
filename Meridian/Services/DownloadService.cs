@@ -1,4 +1,5 @@
 using GalaSoft.MvvmLight.Threading;
+using Jupiter.Utils.Helpers;
 using Meridian.Interfaces;
 using Meridian.Model;
 using Meridian.Services.Discovery;
@@ -68,17 +69,7 @@ namespace Meridian.Services
 
                 var extension = GetAudioExtension(resolved.Source);
                 var baseName = BuildTrackFileName(track);
-
-                var picker = new FileSavePicker
-                {
-                    SuggestedStartLocation = PickerLocationId.MusicLibrary,
-                    SuggestedFileName = baseName
-                };
-                picker.FileTypeChoices.Add("Audio file", new List<string> { extension });
-                if (!string.Equals(extension, ".mp3", StringComparison.OrdinalIgnoreCase))
-                    picker.FileTypeChoices.Add("MP3", new List<string> { ".mp3" });
-
-                var targetFile = await picker.PickSaveFileAsync();
+                var targetFile = await ResolveSingleTargetFileAsync(baseName, extension);
                 if (targetFile == null)
                     return false;
 
@@ -227,13 +218,7 @@ namespace Meridian.Services
 
         private async Task<bool> DownloadTracksInternalAsync(List<IAudio> tracks, string folderTitle, CancellationToken token)
         {
-            var picker = new FolderPicker
-            {
-                SuggestedStartLocation = PickerLocationId.MusicLibrary
-            };
-            picker.FileTypeFilter.Add("*");
-
-            var pickedFolder = await picker.PickSingleFolderAsync();
+            var pickedFolder = await ResolveBatchTargetFolderAsync();
             if (pickedFolder == null)
             {
                 UpdateState(false, false, false, 0, null);
@@ -313,6 +298,93 @@ namespace Meridian.Services
 
             ShowTransientStatus(string.Format(Resources.GetStringByKey("Download_CompletedBatch"), downloaded, skipped, failed));
             return downloaded > 0 || skipped > 0;
+        }
+
+        private static async Task<StorageFile> ResolveSingleTargetFileAsync(string baseName, string extension)
+        {
+            if (DeviceHelper.IsMobile())
+            {
+                return await CreateMobileTrackFileAsync(baseName, extension);
+            }
+
+            try
+            {
+                var picker = new FileSavePicker
+                {
+                    SuggestedStartLocation = PickerLocationId.MusicLibrary,
+                    SuggestedFileName = baseName
+                };
+                picker.FileTypeChoices.Add("Audio file", new List<string> { extension });
+                if (!string.Equals(extension, ".mp3", StringComparison.OrdinalIgnoreCase))
+                    picker.FileTypeChoices.Add("MP3", new List<string> { ".mp3" });
+
+                return await picker.PickSaveFileAsync();
+            }
+            catch (NotImplementedException)
+            {
+                return await CreateMobileTrackFileAsync(baseName, extension);
+            }
+        }
+
+        private static async Task<StorageFolder> ResolveBatchTargetFolderAsync()
+        {
+            if (DeviceHelper.IsMobile())
+            {
+                return await GetOrCreateMobileRootFolderAsync();
+            }
+
+            try
+            {
+                var picker = new FolderPicker
+                {
+                    SuggestedStartLocation = PickerLocationId.MusicLibrary
+                };
+                picker.FileTypeFilter.Add("*");
+
+                return await picker.PickSingleFolderAsync();
+            }
+            catch (NotImplementedException)
+            {
+                return await GetOrCreateMobileRootFolderAsync();
+            }
+        }
+
+        private static async Task<StorageFile> CreateMobileTrackFileAsync(string baseName, string extension)
+        {
+            var fileName = baseName + extension;
+
+            try
+            {
+                var rootFolder = await GetOrCreateMobileRootFolderAsync();
+                if (rootFolder != null)
+                {
+                    return await rootFolder.CreateFileAsync(fileName, CreationCollisionOption.GenerateUniqueName);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Failed to create file in MusicLibrary, falling back to DownloadsFolder");
+            }
+
+            return await DownloadsFolder.CreateFileAsync(fileName, CreationCollisionOption.GenerateUniqueName);
+        }
+
+        private static async Task<StorageFolder> GetOrCreateMobileRootFolderAsync()
+        {
+            try
+            {
+                var musicLibrary = KnownFolders.MusicLibrary;
+                if (musicLibrary != null)
+                {
+                    return await musicLibrary.CreateFolderAsync("Meridian", CreationCollisionOption.OpenIfExists);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "MusicLibrary is unavailable, falling back to DownloadsFolder");
+            }
+
+            return await DownloadsFolder.CreateFolderAsync("Meridian", CreationCollisionOption.GenerateUniqueName);
         }
 
         private async Task<IAudio> EnsureTrackSourceAsync(IAudio track, CancellationToken token)
