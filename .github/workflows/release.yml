@@ -1,0 +1,141 @@
+name: Build & Release (UWP)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional tag name to publish a GitHub Release (leave empty to build artifacts only)'
+        required: false
+        type: string
+      platforms:
+        description: 'AppxBundle platforms (e.g. x86|x64|ARM or x86|x64)'
+        required: false
+        default: 'x86|x64|ARM'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Determine release version
+        id: version
+        shell: pwsh
+        run: |
+          $tag = ""
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}"
+          } elseif (-not [string]::IsNullOrWhiteSpace("${{ inputs.release_tag }}")) {
+            $tag = "${{ inputs.release_tag }}".Trim()
+          }
+          $cleanVer = if ($tag) { $tag.TrimStart('v') } else { "dev-${{ github.run_number }}" }
+          $platforms = if (-not [string]::IsNullOrWhiteSpace("${{ inputs.platforms }}")) { "${{ inputs.platforms }}".Trim() } else { "x86|x64|ARM" }
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$cleanVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "platforms=$platforms" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Tag: '$tag', Version: '$cleanVer', Platforms: '$platforms'"
+
+      - name: Sync Package.appxmanifest version from tag
+        if: steps.version.outputs.tag != ''
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.version }}"
+          if ($ver -match '^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?$') {
+            $major = $Matches[1]
+            $minor = $Matches[2]
+            $build = $Matches[3]
+            $rev = if ($Matches[4]) { $Matches[4] } else { "0" }
+            $appxVersion = "$major.$minor.$build.$rev"
+
+            $manifestPath = "Meridian/Package.appxmanifest"
+            [xml]$xml = Get-Content -Raw -Path $manifestPath
+            $xml.Package.Identity.Version = $appxVersion
+            $xml.Save((Resolve-Path $manifestPath).Path)
+            Write-Host "Updated Package.appxmanifest Identity Version to $appxVersion"
+          } else {
+            Write-Host "Tag version '$ver' is not numeric X.Y.Z(.W); keeping manifest version."
+          }
+
+      - name: Restore NuGet packages
+        run: msbuild Meridian.sln /t:Restore /p:Configuration=Release /p:Platform=x64 /v:minimal
+
+      - name: Build UWP Release AppxBundle
+        shell: pwsh
+        run: |
+          $platforms = "${{ steps.version.outputs.platforms }}"
+          $pkgDir = Join-Path $PWD "AppPackages\"
+          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+
+          msbuild Meridian/Meridian.csproj `
+            /t:Build `
+            /p:Configuration=Release `
+            /p:Platform=x64 `
+            /p:AppxBundle=Always `
+            /p:AppxBundlePlatforms="$platforms" `
+            /p:UapAppxPackageBuildMode=SideloadOnly `
+            /p:AppxPackageDir="$pkgDir" `
+            /p:AppxPackageSigningEnabled=true `
+            /p:AppxAutoIncrementPackageRevision=false `
+            /p:GenerateAppxPackageOnBuild=true `
+            /v:minimal `
+            /m
+
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+      - name: Package release assets
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+
+          $bundle = Get-ChildItem -Path AppPackages -Recurse -Include *.appxbundle,*.msixbundle | Select-Object -First 1
+          if (-not $bundle) {
+            throw "No .appxbundle or .msixbundle found in AppPackages!"
+          }
+
+          $pkgFolder = $bundle.Directory
+          Copy-Item $bundle.FullName "release-assets/$($bundle.Name)" -Force
+
+          $cer = Get-ChildItem -Path $pkgFolder.FullName -Filter *.cer | Select-Object -First 1
+          if ($cer) {
+            Copy-Item $cer.FullName "release-assets/$($cer.Name)" -Force
+          }
+
+          Compress-Archive -Path "$($pkgFolder.FullName)/*" -DestinationPath "release-assets/Meridian-OpenVK-UWP-$ver-sideload.zip" -Force
+
+          Get-ChildItem release-assets | Format-Table Name, Length
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Meridian-OpenVK-UWP-${{ steps.version.outputs.version }}
+          path: release-assets/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: steps.version.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Meridian for OpenVK UWP ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            release-assets/*.appxbundle
+            release-assets/*.msixbundle
+            release-assets/*.cer
+            release-assets/*.zip
